@@ -1,0 +1,9 @@
+.env
+/vendor/
+/node_modules/
+/private/
+*.zip
+*.log
+.DS_Store
+/public/assets/*
+!/public/assets/logo.png
