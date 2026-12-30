@@ -227,10 +227,14 @@ function reportRows($type, $a, $b)
                     "Revision" => $r["id"],
                     "Start" => $r["start_day"],
                     "End" => $r["end_day"],
+                    "Channel" =>
+                        json_decode($r["snapshot"], true)["Channel"] ?? "Cash",
                     "Notes" => $r["notes"],
                 ];
                 foreach (json_decode($r["snapshot"], true) as $k => $n) {
-                    $row[$k] = formatMetric($k, $n);
+                    if ($k !== "Channel") {
+                        $row[$k] = formatMetric($k, $n);
+                    }
                 }
                 $data[] = $row;
             }
@@ -273,6 +277,11 @@ function reportRows($type, $a, $b)
                 ...$period,
             );
         case "Recipes":
+            return rows(
+                "SELECT d.id _doc,d.day Date,d.ref Reference,i.name Product,i.variant Variant,d.expected/1000 Pieces,d.total/100 Cost,ROUND(d.total*10/d.expected,2) UnitCost,i.price/100 Retail,ROUND((i.price*d.expected/1000-d.total)/100,2) Gross,ROUND(100*(1-1000*d.total/NULLIF(i.price*d.expected,0)),1) MarginPercent FROM docs d JOIN items i ON d.item=i.id WHERE d.kind='Recipe' AND d.day BETWEEN ? AND ? ORDER BY d.id DESC",
+                $a,
+                $b,
+            );
         case "Production":
             return rows(
                 "SELECT d.id _doc,d.day Date,d.ref Reference,i.name Product,d.kind Type,d.expected/1000 Expected,d.qty/1000 Usable,d.waste/1000 Rejected,d.total/100 Cost,ROUND(d.total*10/NULLIF(IF(d.kind='Recipe',d.expected,d.qty),0),2) UnitCost,ROUND(100*d.qty/NULLIF(d.expected,0),1) YieldPercent,d.notes Notes " .
@@ -437,6 +446,54 @@ $data = $document
     : ($form
         ? []
         : filtered($raw));
+$sums = [];
+if (
+    !$document &&
+    $data &&
+    !in_array($type, [
+        "Recipes",
+        "Production",
+        "Overview",
+        "Comparison",
+        "Closings",
+        "Products",
+        "Orders",
+        "Sales",
+        "Status history",
+        "Upcoming",
+    ])
+) {
+    foreach (
+        [
+            "Amount",
+            "Worth",
+            "Cost",
+            "Subtotal",
+            "Gross",
+            "Revenue",
+            "Balance",
+            "Net",
+            "Inflows",
+            "Outflows",
+            "ChangeDue",
+            "Usable",
+            "Rejected",
+            "Pieces",
+            "Received",
+            "Returned",
+        ]
+        as $col
+    ) {
+        if (!isset($data[0][$col])) {
+            continue;
+        }
+        $v = "0";
+        foreach ($data as $r) {
+            $v = bcadd($v, $r[$col] ?? "0", 4);
+        }
+        $sums[$col] = bcdiv($v, "1", 2);
+    }
+}
 if (isset($_GET["export"])) {
     require "export.php";
 }

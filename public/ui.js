@@ -216,3 +216,8 @@ if (expected && lines && lines.dataset.kind === "Production") {
     }
   });
 }
+for (const button of document.querySelectorAll("[data-start]"))
+  button.addEventListener("click", () => {
+    $("[name=from]").value = button.dataset.start;
+    $("[name=to]").value = $("[data-start]").dataset.start;
+  });

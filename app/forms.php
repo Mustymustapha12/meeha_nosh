@@ -411,9 +411,17 @@ function renderForm($a)
             attachment("Supporting receipt");
             break;
         case "Close":
+            echo '<div class="wide tools"><button type=button data-start="' .
+                today() .
+                '">Daily</button><button type=button data-start="' .
+                date("Y-m-d", strtotime("monday this week")) .
+                '">Weekly</button><button type=button data-start="' .
+                date("Y-m-01") .
+                '">Monthly</button></div>';
+            method();
             input("from", "Start", "date", $_GET["from"] ?? today());
             input("to", "End", "date", $_GET["to"] ?? today());
-            numberInput("amount", "Counted cash");
+            numberInput("amount", "Actual closing balance");
             notes(true);
             break;
         case "Settings":

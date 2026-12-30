@@ -23,6 +23,11 @@ foreach ($data as $r) {
         array_replace(array_fill_keys(array_keys($head), ""), visible($r)),
     );
 }
+if ($sums) {
+    $last = array_replace(array_fill_keys(array_keys($head), ""), $sums);
+    $last[array_key_first($last)] = "Total";
+    $matrix[] = array_values($last);
+}
 header(
     'Content-Disposition: attachment; filename="meeha-' .
         date("Ymd") .
@@ -64,7 +69,7 @@ if ($ext === "xlsx") {
                     ? "n"
                     : "s",
             );
-        };
+        }
     }
     $sheet->getStyle("1:1")->getFont()->setBold(true);
     $sheet->freezePane("A2");

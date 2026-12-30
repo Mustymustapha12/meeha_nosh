@@ -167,7 +167,10 @@ function statusChange($id, $status)
             query("UPDATE entries SET cost=? WHERE id=?", $cost, $line["id"]);
         }
         query("UPDATE docs SET cost=? WHERE id=?", $total, $id);
-        $inv = reference($settings["invoice"], $id);
+        $sequence = one(
+            "SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(invoice,'-',-1) AS UNSIGNED)),0)+1 n FROM history WHERE invoice IS NOT NULL",
+        );
+        $inv = reference($settings["invoice"], $sequence["n"]);
     }
     query("UPDATE docs SET status=? WHERE id=?", $status, $id);
     add("history", [
@@ -299,7 +302,10 @@ function operate($action)
         $a = validDay(required("from"));
         $b = validDay(required("to"));
         check($a <= $b && $b <= today());
-        $s = summary($a, $b, "Cash");
+        $channel = field("method", "Cash");
+        check(in_array($channel, optionsFor("methods")));
+        $s = summary($a, $b, $channel);
+        $s["Channel"] = $channel;
         $s["Actual cash"] = amount();
         $s["Difference"] = amount() - $s["Closing cash"];
         add("closings", [

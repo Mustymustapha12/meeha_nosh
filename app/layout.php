@@ -93,6 +93,12 @@ function tableView($data, $limit = false)
                     "Outflows",
                     "Net",
                     "ChangeDue",
+                    "Gross",
+                    "Revenue",
+                    "Discount",
+                    "Delivery",
+                    "Received",
+                    "Returned",
                 ])
             ) {
                 $text = h(money(round($v * 100)));
@@ -247,7 +253,7 @@ function filters()
                 array_merge([""], $values),
                 $_GET["match"][$key] ?? "",
             );
-        };
+        }
     }
     echo "<button>Apply</button></form>";
 }
@@ -329,7 +335,7 @@ if (isset($_SESSION["notice"])) {
                     "btnx primary",
                 );
             }
-        };
+        }
     }
 } ?></div></div>
 <?php if ($form) {
@@ -415,6 +421,21 @@ if (isset($_SESSION["notice"])) {
             '" data-title="' .
             h($type) .
             '"></canvas></div>';
+    }
+    if ($sums) {
+        echo '<div class="tools mb-3">';
+        foreach ($sums as $k => $v) {
+            echo "<strong>" .
+                h(
+                    $k .
+                        " · " .
+                        (in_array($k, ["Pieces", "Usable", "Rejected"])
+                            ? $v
+                            : money(bcmul($v, 100, 0))),
+                ) .
+                "</strong>";
+        }
+        echo "</div>";
     }
     tableView($data);
     echo "</section>";
