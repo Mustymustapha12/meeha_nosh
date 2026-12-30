@@ -22,3 +22,7 @@
 ## Deployment checks
 
 Use the installation guide, verify the real printer's available width, and test backup storage, HTTPS and account access on the selected host. No live business data or hosting credentials are included. Captured screenshots use fictional transactions only.
+
+## Thermal documents and local testing
+
+Shared invoice styling across receipts and summaries. Added browser checks for both paper widths, document switching and sales recalculation. Added a schema generator and a local ZIP with dependencies. Use a fresh database for local review.

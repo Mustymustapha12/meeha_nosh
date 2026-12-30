@@ -100,7 +100,12 @@ function entryRows($a, $list, $recipe)
                 ) .
                 "</option>";
         }
-        echo '</select></label><label>Quantity<input class=form-control name="units[]" required type=number min=".001" step=".001" value="' .
+        $step = in_array($a, ["Sale", "Order"]) ? "1" : "0.001";
+        echo '</select></label><label>Quantity<input class=form-control name="units[]" required type=number min="' .
+            $step .
+            '" step="' .
+            $step .
+            '" value="' .
             h(
                 $_POST["units"][$i] ??
                     (isset($recipe[$i]) ? decimal($recipe[$i]["qty"], 3) : 1),

@@ -2,6 +2,7 @@
 require __DIR__ . "/../app/db.php";
 require __DIR__ . "/../app/common.php";
 require __DIR__ . "/../app/operations.php";
+require __DIR__ . "/../app/thermal.php";
 $settings = $defaults;
 date_default_timezone_set("Africa/Lagos");
 function expect($actual, $expected)
@@ -239,6 +240,17 @@ try {
     postOp("Status", ["id" => $booking, "status" => "Cancelled"]);
     $ledger = statements(today(), today(), $buyer);
     expect(end($ledger)["Running balance"], 0);
+    expect(ticket($pending)["stamp"], "CANCELLED");
+    expect(ticket($order, 0, true)["title"], "Order summary");
+    expect(ticket($expense, $entry)["stamp"], "REVERSED");
+    $rev = totalOf("SELECT id FROM cash WHERE reversal=?", $entry);
+    expect(ticket($expense, $rev)["stamp"], "REVERSAL");
+    $refund = totalOf(
+        "SELECT id FROM cash WHERE doc=? AND amount<0 LIMIT 1",
+        $booking,
+    );
+    expect(ticket($booking, $refund)["stamp"], "REFUND");
+    expect(ticket($order, $entry), []);
     echo "Ledger tests passed\n";
 } finally {
     $db->rollBack();

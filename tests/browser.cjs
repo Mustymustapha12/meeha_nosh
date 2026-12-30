@@ -8,7 +8,11 @@ const { chromium } = require("playwright"),
   fs.mkdirSync("private", { recursive: true });
   p.setDefaultTimeout(10000);
   p.on("dialog", (d) => d.accept());
-  p.on("pageerror", (e) => console.log("JS", e.message));
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.stack));
+  p.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
   const go = async (q) => {
     await p.goto("http://127.0.0.1:8765/?" + q);
     if (!(await p.locator("main").count())) throw Error("failed " + q);
@@ -198,6 +202,7 @@ const { chromium } = require("playwright"),
   await shot("login390");
   await p.setViewportSize({ width: 1440, height: 960 });
   await shot("login1440");
+  if (errors.length) throw Error(errors.join("\n"));
   await br.close();
 })().catch((e) => {
   console.error(e);

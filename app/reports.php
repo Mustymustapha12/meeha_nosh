@@ -404,6 +404,10 @@ function documentRows($id, $receipt)
         return [];
     }
     $c = one("SELECT * FROM cash WHERE id=? AND doc=?", $receipt, $id);
+    if ($receipt && !$c) {
+        http_response_code(404);
+        exit("Receipt not found for this document.");
+    }
     $type = $c
         ? "Receipt " . $c["ref"]
         : ($d["invoice"]
@@ -500,7 +504,12 @@ $data = $document
         ? []
         : filtered($raw));
 require_once "thermal.php";
-$ticket = $document && empty($_GET["receipt"]) ? ticket($document) : [];
+$ticket = $document
+    ? ticket($document, (int) ($_GET["receipt"] ?? 0), isset($_GET["summary"]))
+    : [];
+if ($ticket) {
+    $type = $ticket["title"] . " " . $ticket["number"];
+}
 $width = ($_GET["width"] ?? "80") === "58" ? 58 : 80;
 $sums = [];
 if (

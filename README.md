@@ -7,3 +7,5 @@ Internal kitchen management in PHP and MySQL. The owner can assign eight team ro
 ![Dashboard with a fictional day's sales](docs/screens/dashboard1440.png)
 
 The supplied logo is for this business. Screenshots use training data from tests/browser.cjs. No live credentials or production records are included.
+
+For a new local installation, follow [Local setup](LOCAL-SETUP.md) to import the combined empty schema once.

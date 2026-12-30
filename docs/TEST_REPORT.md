@@ -40,3 +40,9 @@ node tests/owner.cjs
 Permission tests cover all eight role definitions and the separation of owner recovery privileges. Session tests check the exact expiry boundary and restore invalidation. The ledger test now includes cancellation after refund, opening and running statement balances, duplicate reversal denial and rollback after a partially posted batch. A local 400-row PDF pagination check found all 400 markers across ten pages. The download suite checks the response status and format of all 65 reports in three formats. These format checks complement the selected value comparisons above. They do not independently recalculate every report.
 
 The full local run on schema 005 passed. The browser moved a newly generated test receipt out of storage and verified that Settings recovery re-created the exact original bytes. It also verified the earlier balance, a safety copy, disabled-account preservation and reauthentication after restore. Both 58 mm and 80 mm paid invoices were rendered as single-page PDF files. Physical printing remains a device check.
+
+## Receipt and order regression coverage
+
+The baseline sale saved. Clearing the product selection and dispatching input reproduced an undefined option error during recalculation. The original transient message was unavailable for comparison. The regression test resets customer and stock selections, changes delivery and discount, adds and removes items and checks overpayment validation. It captures browser errors and verifies single-page PDF dimensions on fictional records. Ledger assertions cover cancellations, reversals, refunds and mismatched payment references. Physical roll alignment requires a printer test.
+
+Local Chrome passed both widths for incoming receipts, outgoing receipts and pending summaries. The sales selection, discount, delivery, row editing and overpayment checks passed with no captured JavaScript errors.

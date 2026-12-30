@@ -55,7 +55,12 @@ if (lines) {
     let subtotal = 0;
     for (const row of lines.querySelectorAll(".entry")) {
       const get = (k) => row.querySelector('[name="' + k + '[]"]');
-      const d = get("stock").selectedOptions[0].dataset;
+      const selection = get("stock").selectedOptions[0];
+      if (!selection?.value) {
+        row.querySelector("output").textContent = "—";
+        continue;
+      }
+      const d = selection.dataset;
       const unit = get("measure")?.value;
       let qty = Number(get("units").value);
       if (unit && unit !== d.unit)
@@ -92,7 +97,7 @@ if (lines) {
       input("extra").value =
         e.target.value === "Delivery" ? $("#delivery").dataset.fee : 0;
     if (e.target.name === "party" && input("tier"))
-      input("tier").value = e.target.selectedOptions[0].text.endsWith(
+      input("tier").value = e.target.selectedOptions[0]?.text.endsWith(
         "Wholesale",
       )
         ? "Wholesale"
@@ -103,8 +108,13 @@ if (lines) {
     const row = $(".entry");
     if (e.target.id === "append") {
       const next = row.cloneNode(true);
-      next.querySelectorAll("select").forEach((s) => (s.selectedIndex = 0));
-      next.querySelectorAll("input").forEach((i) => (i.value = ""));
+      next.querySelectorAll("select").forEach((s) => {
+        for (const option of s.options) option.hidden = false;
+        s.selectedIndex = 0;
+      });
+      next
+        .querySelectorAll("input")
+        .forEach((i) => (i.value = i.name === "units[]" ? "1" : ""));
       lines.insertBefore(next, e.target);
     }
     if (
@@ -114,8 +124,16 @@ if (lines) {
       e.target.closest(".entry").remove();
     update();
   });
+  window.addEventListener("pageshow", update);
   update();
 }
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted)
+    document.querySelectorAll("[data-posting]").forEach((button) => {
+      button.disabled = false;
+      delete button.dataset.posting;
+    });
+});
 for (const form of document.querySelectorAll("form[method=post]"))
   form.addEventListener("submit", (e) => {
     const action = form.elements.namedItem("action").value;
@@ -147,7 +165,10 @@ for (const form of document.querySelectorAll("form[method=post]"))
       e.preventDefault();
       return;
     }
-    if (e.submitter) e.submitter.disabled = true;
+    if (e.submitter && action !== "Backup") {
+      e.submitter.dataset.posting = "1";
+      e.submitter.disabled = true;
+    }
   });
 function searchable(root) {
   for (const select of root.querySelectorAll(

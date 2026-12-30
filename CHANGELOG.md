@@ -12,3 +12,7 @@
 - Added thermal invoice layouts at 58 mm and 80 mm with live payment stamps.
 - Added period shortcuts, sales details, product comparisons, stock at close, customer and supplier reports, cash reconciliation and full-result printing.
 - Added running account balances, comparative charts, editable contacts, role checks and recovery tests.
+
+## Local review build
+
+- Added thermal payment receipts and order summaries for both roll widths, protected sales recalculation during selection changes and included an empty database schema.

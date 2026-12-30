@@ -1,30 +1,89 @@
 <?php
-function ticket($id)
+function ticket($id, $receipt = 0, $summary = false)
 {
     $r = one(
-        "SELECT d.*,p.name,h.invoice,h.day issued,COALESCE((SELECT SUM(amount) FROM credits WHERE doc=d.id),0) credits,COALESCE((SELECT SUM(amount) FROM cash WHERE doc=d.id),0) received FROM docs d JOIN history h ON h.doc=d.id AND h.invoice IS NOT NULL LEFT JOIN parties p ON p.id=d.party WHERE d.id=? AND d.kind='Order'",
+        "SELECT d.*,p.name,p.phone,p.address,h.invoice,h.day issued,
+    COALESCE((SELECT SUM(amount) FROM credits WHERE doc=d.id),0) credits,
+    COALESCE((SELECT SUM(amount) FROM cash WHERE doc=d.id),0) received
+    FROM docs d LEFT JOIN history h ON h.doc=d.id AND h.invoice IS NOT NULL
+    LEFT JOIN parties p ON p.id=d.party WHERE d.id=?",
         $id,
     );
-    if (!$r) {
+    if (!$r || (!$receipt && $r["kind"] !== "Order")) {
         return [];
     }
-    $r["due"] = $r["total"] - $r["credits"] - $r["received"];
-    $r["stamp"] =
-        $r["credits"] > 0 && $r["credits"] == $r["total"]
-            ? "CREDITED"
-            : ($r["due"] == 0 && $r["received"] > 0
-                ? "PAID"
-                : ($r["received"] > 0
-                    ? "PART PAID"
-                    : ($r["due"] > 0
-                        ? "UNPAID"
-                        : "NO CHARGE")));
+    $r["scheduled"] = $r["due"];
+    $r["due"] =
+        $r["status"] === "Cancelled"
+            ? 0
+            : $r["total"] - $r["credits"] - abs($r["received"]);
+    if ($receipt) {
+        $c = one(
+            "SELECT c.*,orig.ref original,rev.ref reversed_by FROM cash c
+        LEFT JOIN cash orig ON c.reversal=orig.id LEFT JOIN cash rev ON rev.reversal=c.id
+        WHERE c.id=? AND c.doc=?",
+            $receipt,
+            $id,
+        );
+        if (!$c) {
+            return [];
+        }
+        $r["payment"] = $c;
+        $r["title"] = "Payment receipt";
+        $r["number"] = $c["ref"];
+        $r["issued"] = $c["day"];
+        $refund =
+            ($r["kind"] === "Order" && $c["amount"] < 0) ||
+            ($r["kind"] === "Purchase" && $c["amount"] > 0);
+        $r["stamp"] = match (true) {
+            !empty($c["reversed_by"]) => "REVERSED",
+            !empty($c["original"]) => "REVERSAL",
+            $refund => "REFUND",
+            $r["kind"] === "Opening" => "OPENING",
+            $c["amount"] < 0 => "PAID OUT",
+            default => "RECEIVED",
+        };
+        return $r;
+    }
+    $r["summary"] = $summary || !$r["invoice"];
+    $r["title"] = $r["summary"] ? "Order summary" : "Invoice";
+    $r["number"] = $r["summary"] ? $r["ref"] : $r["invoice"];
+    if ($r["summary"]) {
+        $r["issued"] = $r["day"];
+    }
+    $r["stamp"] = match (true) {
+        $r["status"] === "Cancelled" => "CANCELLED",
+        $r["credits"] > 0 && $r["credits"] == $r["total"] => "CREDITED",
+        $r["due"] == 0 && $r["received"] > 0 => "PAID",
+        $r["received"] > 0 => "PART PAID",
+        $r["due"] > 0 => "UNPAID",
+        default => "NO CHARGE",
+    };
     $r["lines"] = rows("SELECT * FROM entries WHERE doc=? ORDER BY id", $id);
     return $r;
 }
 function thermalMarkup($r, $src)
 {
     global $settings;
+    $pair = static function ($label, $value) {
+        return "<tr><td>" .
+            h($label) .
+            '</td><td class="right">' .
+            h($value) .
+            "</td></tr>";
+    };
+    $row = static function ($label, $value, $bold = false) use ($pair) {
+        $class = in_array($label, ["Balance", "Amount"])
+            ? "balance"
+            : ($bold
+                ? "emphasis"
+                : "");
+        return '<table class="' .
+            $class .
+            '">' .
+            $pair($label, str_replace("₦", "NGN ", money($value))) .
+            "</table>";
+    };
     $html =
         '<div class="ticket"><div class="brandMark"><img src="' .
         h($src) .
@@ -35,64 +94,114 @@ function thermalMarkup($r, $src)
         ($settings["contact"]
             ? '<div class="contact">' . h($settings["contact"]) . "</div>"
             : "") .
-        '<div class="ticketTitle">INVOICE</div><div class="serial">' .
-        h($r["invoice"]) .
+        '<div class="ticketTitle">' .
+        h(strtoupper($r["title"])) .
+        '</div><div class="serial">' .
+        h($r["number"]) .
         "</div>" .
-        '<table class="ticketMeta"><tr><td>Issued</td><td class="right">' .
-        h(date("d M Y", strtotime($r["issued"]))) .
-        "</td></tr>" .
-        '<tr><td>Order</td><td class="right">' .
-        h($r["ref"]) .
-        "</td></tr></table>" .
-        '<div class="buyer">' .
-        h($r["name"] ?: "Walk-in") .
-        "</div><div>" .
-        h($r["label"]) .
-        "</div>" .
-        '<table class="headings"><tr><td>ITEM</td><td class="right">AMOUNT</td></tr></table>';
-    $row = function ($label, $value, $bold = false) {
-        return '<table class="' .
-            ($label === "Balance" ? "balance" : ($bold ? "emphasis" : "")) .
-            '"><tr><td>' .
-            h($label) .
-            '</td><td class="right">' .
-            h(str_replace("₦", "NGN ", money($value))) .
-            "</td></tr></table>";
-    };
-    $base = 0;
-    foreach ($r["lines"] as $line) {
-        $n = intdiv($line["qty"], 1000);
-        $base += $line["amount"];
-        $html .=
-            '<div class="product">' .
-            h($line["label"]) .
-            "</div>" .
-            $row(
-                $n . " × " . decimal(intdiv($line["amount"], $n)),
-                $line["amount"],
-            );
+        '<table class="ticketMeta">' .
+        $pair(
+            !empty($r["summary"]) ? "Ordered" : "Issued",
+            date("d M Y", strtotime($r["issued"])),
+        );
+    if (empty($r["summary"])) {
+        $html .= $pair($r["kind"], $r["ref"]);
     }
-    $html .= "<div class=rule></div>" . $row("Subtotal", $base);
-    foreach (
-        ["discount" => "Discount", "extra" => "Delivery", "tax" => "Tax"]
-        as $key => $label
-    ) {
-        if ($r[$key]) {
-            $html .= $row($label, $key === "discount" ? -$r[$key] : $r[$key]);
+    if ($r["invoice"] && $r["title"] !== "Invoice") {
+        $html .= $pair("Invoice", $r["invoice"]);
+    }
+    if (!empty($r["summary"])) {
+        $html .= $pair("Status", $r["status"]);
+        if ($r["scheduled"]) {
+            $html .= $pair(
+                "Scheduled",
+                date("d M Y, H:i", strtotime($r["scheduled"])),
+            );
         }
     }
-    $html .= $row("Total", $r["total"], true);
-    if ($r["credits"]) {
-        $html .= $row("Credits", -$r["credits"]);
-    }
     $html .=
-        $row("Received", $r["received"]) . $row("Balance", $r["due"], true);
+        '</table><div class="buyer">' .
+        h($r["name"] ?: ($r["kind"] === "Order" ? "Walk-in" : $r["kind"])) .
+        "</div><div>" .
+        h($r["label"]) .
+        "</div>";
+    if (!empty($r["payment"])) {
+        $c = $r["payment"];
+        $html .=
+            '<div class="rule"></div><table class="ticketMeta">' .
+            $pair("Method", $c["method"]) .
+            $pair("Direction", $c["amount"] < 0 ? "Outgoing" : "Incoming");
+        if ($c["original"]) {
+            $html .= $pair("Reverses", $c["original"]);
+        }
+        if ($c["reversed_by"]) {
+            $html .= $pair("Reversed by", $c["reversed_by"]);
+        }
+        $html .= "</table>";
+        if ($c["memo"] !== "") {
+            $html .=
+                '<div class="memo">Reference · ' . h($c["memo"]) . "</div>";
+        }
+        $html .= $row("Amount", abs($c["amount"]));
+        if (in_array($r["kind"], ["Order", "Purchase"])) {
+            $html .= $row("Due now", $r["due"]);
+        }
+    } else {
+        if ($r["summary"]) {
+            if ($r["phone"]) {
+                $html .= "<div>" . h($r["phone"]) . "</div>";
+            }
+            if ($r["address"] && str_contains($r["label"], "Delivery")) {
+                $html .= "<div>" . h($r["address"]) . "</div>";
+            }
+            if ($r["notes"]) {
+                $html .=
+                    '<div class="memo">Notes · ' . h($r["notes"]) . "</div>";
+            }
+        }
+        $html .=
+            '<table class="headings"><tr><td>ITEM</td><td class="right">AMOUNT</td></tr></table>';
+        $base = 0;
+        foreach ($r["lines"] as $line) {
+            $n = intdiv($line["qty"], 1000);
+            $base += $line["amount"];
+            $html .=
+                '<div class="product">' .
+                h($line["label"]) .
+                "</div>" .
+                $row(
+                    $n . " × " . decimal(intdiv($line["amount"], $n)),
+                    $line["amount"],
+                );
+        }
+        $html .= '<div class="rule"></div>' . $row("Subtotal", $base);
+        foreach (
+            ["discount" => "Discount", "extra" => "Delivery", "tax" => "Tax"]
+            as $key => $label
+        ) {
+            if ($r[$key]) {
+                $html .= $row(
+                    $label,
+                    $key === "discount" ? -$r[$key] : $r[$key],
+                );
+            }
+        }
+        $html .= $row("Total", $r["total"], true);
+        if ($r["credits"]) {
+            $html .= $row("Credits", -$r["credits"]);
+        }
+        $html .=
+            $row("Received", $r["received"]) . $row("Balance", $r["due"], true);
+    }
+    $thanks = isset($r["payment"]) ? "Thank you!" : "Thank you for your order!";
     return $html .
         '<div class="signature" data-paid="' .
-        ($r["stamp"] === "PAID" ? "yes" : "no") .
+        (in_array($r["stamp"], ["PAID", "RECEIVED"]) ? "yes" : "no") .
         '"><div class="seal">' .
         h($r["stamp"]) .
-        '</div><div class="thanks">Thank you for your order!</div><div class="ornament">• &nbsp; ◆ &nbsp; •</div></div></div>';
+        '</div><div class="thanks">' .
+        $thanks .
+        '</div><div class="ornament">• &nbsp; ◆ &nbsp; •</div></div></div>';
 }
 function thermalStyle($width)
 {
@@ -105,7 +214,7 @@ function thermalStyle($width)
     .ticket .shop{font-weight:bold;font-size:{$title}pt;line-height:1.2}
     .ticket .contact{margin-top:1mm}
     .ticket .ticketTitle{margin:2.5mm 0 .6mm;border-top:.4mm solid;padding-top:2mm;font-size:{$small}pt;letter-spacing:1mm;font-weight:bold}
-    .ticket .serial{font-size:11pt;font-weight:bold;letter-spacing:.25mm}
+    .ticket .memo{margin:1.5mm 0;white-space:pre-wrap}.ticket .serial{font-size:11pt;font-weight:bold;letter-spacing:.25mm}
     .ticket table{table-layout:fixed;width:100%;border-collapse:collapse;font-size:inherit;page-break-inside:avoid}
     .ticket td{padding:.75mm 0;text-align:left;color:inherit;white-space:normal;word-wrap:break-word;font-size:inherit;border:0}
     .ticket .right{text-align:right;width:58%}
@@ -139,6 +248,21 @@ function ticketPreview($ticket, $width)
             " mm</a>";
     }
     echo "</div>";
+    if (
+        $ticket["invoice"] ||
+        (isset($ticket["payment"]) && $ticket["kind"] === "Order")
+    ) {
+        if ($ticket["title"] !== "Order summary") {
+            echo '<a class=btnx href="' .
+                url(["summary" => 1, "receipt" => null]) .
+                '">Order summary</a>';
+        }
+        if ($ticket["invoice"] && $ticket["title"] !== "Invoice") {
+            echo '<a class=btnx href="' .
+                url(["summary" => null, "receipt" => null]) .
+                '">Invoice</a>';
+        }
+    }
     exports();
     echo "</div><p>Match the roll width in your printer settings. Choose 100% scale, no margins and no browser headers.</p><style>" .
         thermalStyle($width) .
@@ -181,6 +305,11 @@ function thermalPdf($ticket, $width, $logo)
             break;
         }
     }
-    $pdf->stream("invoice-" . $ticket["invoice"] . ".pdf");
+    $prefix = match ($ticket["title"]) {
+        "Payment receipt" => "receipt",
+        "Order summary" => "order",
+        default => "invoice",
+    };
+    $pdf->stream($prefix . "-" . $ticket["number"] . ".pdf");
     exit();
 }

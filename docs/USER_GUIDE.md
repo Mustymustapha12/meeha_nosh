@@ -42,3 +42,9 @@ The stamp follows the live balance. A fully paid sale shows PAID. Partial paymen
 2. To restore, stop recording transactions, make a fresh backup and confirm the desired file date. Select the encrypted file or choose a safety copy in the restore form. Enter the owner password, the passphrase for that file and the word RESTORE. Confirm the prompt.
 3. Sign in again and compare inventory, recent orders, payment balances, reports and receipt images. Recovery restores business records and configuration. Current passwords, staff access and audit records are retained. All existing sessions expire.
 4. To undo a restore, select the timestamped safety copy created immediately before it and use the same passphrase supplied for that restore. Keep enough private disk space for both copies.
+
+## Printing orders and payments
+
+Open a pending order to see its summary. On a fulfilled order, choose **Order summary** or **Invoice**. Open a payment to print its receipt. Choose **58 mm** or **80 mm** before printing or saving the PDF. Match the printer roll, use actual size and turn off browser headers and footers.
+
+The receipt amount is for that payment alone. **Due now** reflects the current balance when you open the receipt. Reversed payments and refunds have separate stamps. Check the reference and stamp before handing over a copy.
