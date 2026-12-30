@@ -22,6 +22,7 @@ $tables = [
     "docs",
     "entries",
     "moves",
+    "allocations",
     "history",
     "cash",
     "credits",

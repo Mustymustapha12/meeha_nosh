@@ -195,8 +195,13 @@ function reportRows($type, $a, $b)
             return rows($stock);
         case "Low stock":
             return rows($stock . " WHERE qty<=minimum ORDER BY qty");
-        case "Movements":
         case "Expiry":
+            return rows(
+                "SELECT m.doc _doc,d.ref Reference,i.name Item,m.batch Lot,m.expiry Expiry,(m.qty-COALESCE((SELECT SUM(qty) FROM allocations WHERE incoming=m.id),0))/1000 Available,i.unit Unit FROM moves m JOIN items i ON i.id=m.item JOIN docs d ON d.id=m.doc WHERE m.qty>0 AND m.expiry BETWEEN ? AND ? HAVING Available>0 ORDER BY m.expiry",
+                $a,
+                $b,
+            );
+        case "Movements":
             return rows(
                 "SELECT d.id _doc,m.day Date,d.ref Reference,i.name Item,m.reason Reason,m.qty/1000 Quantity,i.unit Unit,m.amount/100 AS Value,m.batch Lot,m.expiry Expiry FROM moves m JOIN docs d ON m.doc=d.id JOIN items i ON m.item=i.id WHERE " .
                     ($type === "Expiry"
@@ -207,7 +212,7 @@ function reportRows($type, $a, $b)
             );
         case "Credits":
             return rows(
-                "SELECT d.id _doc,d.ref Reference,c.day Date,c.amount/100 Amount,c.reason Reason FROM credits c JOIN docs d ON d.id=c.doc WHERE c.day BETWEEN ? AND ?",
+                "SELECT d.id _doc,d.ref Reference,c.day Date,c.amount/100 Amount,c.tax/100 Tax,c.reason Reason FROM credits c JOIN docs d ON d.id=c.doc WHERE c.day BETWEEN ? AND ?",
                 ...$period,
             );
         case "Activity":
@@ -284,7 +289,7 @@ function reportRows($type, $a, $b)
             );
         case "Production":
             return rows(
-                "SELECT d.id _doc,d.day Date,d.ref Reference,i.name Product,d.kind Type,d.expected/1000 Expected,d.qty/1000 Usable,d.waste/1000 Rejected,d.total/100 Cost,ROUND(d.total*10/NULLIF(IF(d.kind='Recipe',d.expected,d.qty),0),2) UnitCost,ROUND(100*d.qty/NULLIF(d.expected,0),1) YieldPercent,d.notes Notes " .
+                "SELECT d.id _doc,d.day Date,d.ref Reference,i.name Product,d.kind Type,d.status PlanStatus,d.expected/1000 Expected,d.qty/1000 Usable,d.waste/1000 Rejected,d.total/100 Cost,ROUND(d.total*10/NULLIF(IF(d.kind='Recipe',d.expected,d.qty),0),2) UnitCost,ROUND(100*d.qty/NULLIF(d.expected,0),1) YieldPercent,d.notes Notes " .
                     $docs .
                     "WHERE d.kind " .
                     ($type === "Recipes"

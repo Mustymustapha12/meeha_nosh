@@ -284,6 +284,21 @@ function renderForm($a)
         case "Recipe":
         case "Production":
         case "Plan":
+            if ($a === "Production") {
+                picker(
+                    "plan",
+                    "Production plan",
+                    ["" => "Unplanned batch"] +
+                        array_column(
+                            rows(
+                                "SELECT d.id, CONCAT(d.ref,' · ',i.name,' · ',d.expected/1000,' on ',d.day) title FROM docs d JOIN items i ON d.item=i.id WHERE d.kind='Plan' AND d.status IS NULL ORDER BY d.day",
+                            ),
+                            "title",
+                            "id",
+                        ),
+                    $_GET["plan"] ?? "",
+                );
+            }
             $recipe = $edit
                 ? one("SELECT * FROM docs WHERE kind='Recipe' AND id=?", $edit)
                 : [];
@@ -356,13 +371,13 @@ function renderForm($a)
             ]);
             break;
         case "Credit":
-            echo "<p class=wide>Reduce revenue on a fulfilled, untaxed sale. Any overpayment is refunded now. Returned food is not restocked.</p>";
+            echo "<p class=wide>Reduce revenue on a fulfilled sale. Enter the tax-inclusive amount. Any overpayment is refunded now. Returned food is not restocked.</p>";
             picker(
                 "id",
                 "Fulfilled order",
                 array_column(
                     rows(
-                        "SELECT id,ref FROM docs WHERE status IN ('Completed','Delivered') AND tax=0 ORDER BY id DESC",
+                        "SELECT id,ref FROM docs WHERE status IN ('Completed','Delivered') ORDER BY id DESC",
                     ),
                     "ref",
                     "id",

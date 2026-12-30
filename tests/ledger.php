@@ -126,6 +126,49 @@ try {
         throw new Exception("negative inventory");
     } catch (DomainException) {
     }
+    $plan = postOp("Plan", ["item" => $p, "expected" => 10]);
+    postOp("Production", $batch + ["plan" => $plan, "qty" => 10]);
+    expect(doc($plan)["status"], "Completed");
+    expect(
+        totalOf(
+            "SELECT SUM(a.qty) FROM allocations a JOIN moves m ON m.id=a.outgoing WHERE m.item=?",
+            $f,
+        ),
+        1000,
+    );
+    $settings["tax"] = "10";
+    $taxed = postOp("Sale", [
+        "stock" => [$p],
+        "units" => [1],
+        "paid" => 550,
+        "method" => "Cash",
+        "tier" => "Retail",
+        "service" => "Pickup",
+    ]);
+    expect(doc($taxed)["tax"], 5000);
+    postOp("Credit", [
+        "id" => $taxed,
+        "amount" => 275,
+        "memo" => "Partial concession",
+        "method" => "Cash",
+    ]);
+    expect(paid($taxed), 27500);
+    expect(summary(today(), today())["Revenue"] - $base["Revenue"], 205000);
+    postOp("Close", [
+        "from" => today(),
+        "to" => today(),
+        "notes" => "Check bank",
+        "amount" => 0,
+        "method" => "Bank transfer",
+    ]);
+    $close = json_decode(
+        one("SELECT snapshot FROM closings ORDER BY id DESC LIMIT 1")[
+            "snapshot"
+        ],
+        true,
+    );
+    expect($close["Channel"], "Bank transfer");
+    expect($close["Difference"], -$close["Closing cash"]);
     echo "Ledger tests passed\n";
 } finally {
     $db->rollBack();

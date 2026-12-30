@@ -57,7 +57,7 @@ function summary($a, $b, $method = "")
         $b,
     );
     $credits = totalOf(
-        "SELECT SUM(amount) FROM credits WHERE day BETWEEN ? AND ?",
+        "SELECT SUM(amount-tax) FROM credits WHERE day BETWEEN ? AND ?",
         ...$period,
     );
     $rev -= $credits;
@@ -162,7 +162,7 @@ function trendData($start, $end)
     }
     foreach (
         rows(
-            "SELECT day,SUM(amount) n FROM credits WHERE day BETWEEN ? AND ? GROUP BY day",
+            "SELECT day,SUM(amount-tax) n FROM credits WHERE day BETWEEN ? AND ? GROUP BY day",
             $start,
             $end,
         )

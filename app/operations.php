@@ -65,16 +65,55 @@ function move($doc, $id, $qty, $reason, $value = null)
         $value,
         $id,
     );
-    add("moves", [
+    $moveId = add("moves", [
         "doc" => $doc,
         "day" => day(),
         "item" => $id,
         "qty" => $qty,
         "amount" => $value,
         "reason" => $reason,
-        "batch" => field("batch"),
-        "expiry" => field("expiry") ? validDay(field("expiry")) : null,
+        "batch" => $qty > 0 ? field("batch") : "",
+        "expiry" =>
+            $qty > 0 && field("expiry") ? validDay(field("expiry")) : null,
     ]);
+    if ($qty < 0) {
+        $left = -$qty;
+        foreach (
+            rows(
+                "SELECT m.id,m.expiry,m.batch,m.qty-COALESCE((SELECT SUM(qty) FROM allocations WHERE incoming=m.id),0) available FROM moves m WHERE m.item=? AND m.qty>0 ORDER BY m.expiry IS NULL,m.expiry,m.id",
+                $id,
+            )
+            as $lot
+        ) {
+            if ($reason === "Consumption" || $reason === "Sale") {
+                if ($lot["expiry"] && $lot["expiry"] < day()) {
+                    continue;
+                }
+            } elseif (
+                field("batch") !== "" &&
+                field("batch") !== $lot["batch"]
+            ) {
+                continue;
+            }
+            $take = min($left, $lot["available"]);
+            if ($take <= 0) {
+                continue;
+            }
+            add("allocations", [
+                "incoming" => $lot["id"],
+                "outgoing" => $moveId,
+                "qty" => $take,
+            ]);
+            $left -= $take;
+            if (!$left) {
+                break;
+            }
+        }
+        check(
+            !$left,
+            "Insufficient eligible stock. Check the lot number or record expired stock separately.",
+        );
+    }
     return abs($value);
 }
 function reference($prefix, $id)
@@ -240,14 +279,13 @@ function operate($action)
         check(
             $d["kind"] === "Order" &&
                 in_array($d["status"], ["Delivered", "Completed"]) &&
-                $d["tax"] == 0 &&
                 $n > 0 &&
                 day() >=
                     one(
                         "SELECT day FROM history WHERE doc=? AND invoice IS NOT NULL",
                         $id,
                     )["day"],
-            "Select a fulfilled, untaxed sale and check the date.",
+            "Select a fulfilled sale and check the date.",
         );
         $remaining =
             $d["total"] -
@@ -257,7 +295,15 @@ function operate($action)
             )["n"] -
             $n;
         check($remaining >= 0, "Credit exceeds sale value.");
+        $previousTax = one(
+            "SELECT COALESCE(SUM(tax),0) n FROM credits WHERE doc=?",
+            $id,
+        )["n"];
+        $creditTax =
+            ratio($d["tax"], $d["total"] - $remaining, $d["total"]) -
+            $previousTax;
         add("credits", [
+            "tax" => $creditTax,
             "doc" => $id,
             "day" => day(),
             "amount" => $n,
@@ -369,7 +415,19 @@ function operate($action)
             "Use a plan for future production. Record transactions on or before today.",
         );
     }
+    $plan = $kind === "Production" ? (int) field("plan") : 0;
+    if ($plan) {
+        $source = doc($plan);
+        check(
+            $source["kind"] === "Plan" &&
+                $source["item"] == $product &&
+                !$source["status"],
+            "Select an open plan for this product.",
+        );
+        query("UPDATE docs SET status='Completed' WHERE id=?", $plan);
+    }
     $id = add("docs", [
+        "plan_id" => $plan ?: null,
         "kind" => $kind,
         "day" => day(),
         "party" => $party,
