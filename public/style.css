@@ -646,3 +646,5 @@ td .tools {
 .editor label {
   grid-template-columns: minmax(0, 1fr);
 }
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px}.roles legend{font-size:17px;font-weight:bold}.roles label{display:flex;align-items:start;gap:12px;border:1px solid var(--line);padding:14px;border-radius:12px;cursor:pointer}.roles input{width:20px;height:20px;accent-color:var(--red);flex:none}.roles small{display:block;margin-top:6px;font-weight:400}.roles label:has(:checked){border-color:var(--red);background:#fff7f8}.watch span{overflow-wrap:anywhere;min-width:0}
+@media screen{.ticketBox{background:#f2ede8}.ticket{box-shadow:0 6px 24px #30131e1a}.ticket table,.ticket tbody{display:table;width:100%}.ticket tr{display:table-row;border:0}.ticket td{display:table-cell}.ticket td:before{display:none}.ticket .seal{transform:rotate(-5deg);color:var(--green);border-color:var(--green)}}

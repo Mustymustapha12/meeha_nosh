@@ -89,6 +89,7 @@ $logo = base64_encode(
             : "../private/files/" . $settings["logo"],
     ),
 );
+if($ticket)thermalPdf($ticket,$width,$logo);
 $html =
     '<meta charset="utf-8"><style>@page{margin:34pt 28pt 45pt}body{font:9pt DejaVu Sans;color:#371623}table{width:100%;table-layout:fixed;border-collapse:collapse;margin-bottom:20px}th,td{font-size:8pt;padding:5px;overflow-wrap:anywhere;word-wrap:break-word;text-align:left;border-bottom:1px solid #ddd}th{background:#733447;color:white}img{height:60px;float:right}</style><img src="data:image/png;base64,' .
     $logo .

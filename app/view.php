@@ -62,7 +62,7 @@ if (!$admin) {
     input("name", "Business name", "text", $settings["name"]);
     input("currency", "Currency code", "text", "NGN");
 }
-input("email", "Administrator email", "email");
+input("email", "Email address", "email");
 input(
     "password",
     $admin ? "Password" : "Password · 12 or more characters",

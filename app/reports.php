@@ -20,35 +20,19 @@ $nav = [
     "Settings" => "gear",
     "Activity" => "clock-history",
 ];
-$actions = [
-    "Order" => "Orders",
-    "Sale" => "Sales",
-    "Payment" => "Payments",
-    "Credit" => "Payments",
-    "Expense" => "Expenses",
-    "Purchase" => "Purchases",
-    "Production" => "Production",
-    "Customer" => "Customers",
-    "Product" => "Products",
-    "Ingredient" => "Ingredients",
-    "Recipe" => "Recipes",
-    "Supplier" => "Suppliers",
-    "Adjustment" => "Inventory",
-    "Plan" => "Production",
-    "Status" => "Orders",
-    "Reverse" => "Payments",
-    "Close" => "Closings",
-    "Opening" => "Payments",
-    "Capital" => "Expenses",
-    "Settings" => "Settings",
-];
+$nav+=['Users'=>'person-gear','Recovery'=>'database-lock'];
+if(!owner())$nav['Profile']='person-circle';
+$nav=array_filter($nav,fn($p)=>canRead($p),ARRAY_FILTER_USE_KEY);
+$actions=ACTIONS;
 if (!isset($nav[$page])) {
-    $page = "Dashboard";
+    deny();
 }
 $form = $_GET["new"] ?? ($page === "Settings" ? "Settings" : "");
 if (!isset($actions[$form]) || $actions[$form] !== $page) {
     $form = "";
 }
+if($form&&!canWrite($form))deny();
+$special=in_array($page,['Users','Recovery','Profile']);
 $reportGroups = [
     "Business" => [
         "Overview",
@@ -102,9 +86,10 @@ $reportGroups = [
         "Expense categories",
     ],
 ];
+if(!canRead("Activity"))$reportGroups["People"]=array_diff($reportGroups["People"],["Activity"]);
 $type = $page === "Reports" ? $_GET["report"] ?? "Overview" : $page;
 if (!in_array($type, array_merge(...array_values($reportGroups)))) {
-    $type = "Overview";
+    if(!$special&&$page!=="Settings"&&$page!=="Dashboard")deny();$type = "Overview";
 }
 function dateParam($key, $default)
 {
@@ -205,7 +190,7 @@ function reportRows($type, $a, $b)
             );
         case "Activity":
             return rows(
-                "SELECT created Time,event Action,detail Details FROM audit WHERE DATE(created) BETWEEN ? AND ? ORDER BY id DESC",
+                "SELECT created Time,actor Actor,event Action,detail Details FROM audit WHERE DATE(created) BETWEEN ? AND ? ORDER BY id DESC",
                 ...$period,
             );
         case "Closings":
@@ -433,12 +418,17 @@ function documentRows($id, $receipt)
     return $data;
 }
 $document = (int) ($_GET["doc"] ?? 0);
-$raw = $document || $form ? [] : reportRows($type, $a, $b);
+if($special&&($document||isset($_GET["export"])))deny();
+if($document&&!canDocument(one("SELECT kind FROM docs WHERE id=?",$document)["kind"]??""))deny();
+$raw = $document || $form || $special ? [] : reportRows($type, $a, $b);
 $data = $document
     ? documentRows($document, (int) ($_GET["receipt"] ?? 0))
     : ($form
         ? []
         : filtered($raw));
+require_once "thermal.php";
+$ticket=$document&&empty($_GET['receipt'])?ticket($document):[];
+$width=($_GET['width']??'80')==='58'?58:80;
 $sums = [];
 if (
     !$document &&

@@ -7,6 +7,7 @@ function url($changes)
 function linkAction($action, $title, $id = 0, $class = "btnx")
 {
     global $actions, $nav;
+    if(!canWrite($action))return;
     $p = $actions[$action];
     echo '<a class="' .
         h($class) .
@@ -61,7 +62,7 @@ function tableView($data, $limit = false)
             }
             if ($k === "Reference" && isset($r["_doc"])) {
                 $text =
-                    '<a href="?p=Reports&amp;doc=' .
+                    '<a href="?p=' . (canRead('Reports')?'Reports':$page) . '&amp;doc=' .
                     $r["_doc"] .
                     '">' .
                     $text .
@@ -112,7 +113,7 @@ function tableView($data, $limit = false)
             }
             linkAction("Adjustment", "Adjust", $r["_item"]);
         }
-        if (isset($r["_party"])) {
+        if (isset($r["_party"])&&canRead("Reports")) {
             echo '<a href="?p=Reports&amp;report=Statements&amp;from=2000-01-01&amp;party=' .
                 $r["_party"] .
                 '">Statement</a>';
@@ -124,7 +125,7 @@ function tableView($data, $limit = false)
         }
         if (isset($r["_doc"])) {
             $id = $r["_doc"];
-            echo '<a href="?p=Reports&amp;doc=' . $id . '">View</a>';
+            echo '<a href="?p=' . (canRead('Reports')?'Reports':$page) . '&amp;doc=' . $id . '">View</a>';
             if ($type === "Recipes") {
                 linkAction("Production", "Produce", $id);
             }
@@ -138,7 +139,7 @@ function tableView($data, $limit = false)
                 linkAction("Payment", "Pay", $id);
             }
             if (isset($r["_cash"])) {
-                echo '<a href="?p=Reports&amp;doc=' .
+                echo '<a href="?p=' . (canRead('Reports')?'Reports':$page) . '&amp;doc=' .
                     $id .
                     "&amp;receipt=" .
                     $r["_cash"] .
@@ -302,8 +303,8 @@ save("Sign out");
 <main class=desk>
 <header><button id=menu aria-label="Toggle navigation"><i class="bi bi-list"></i></button><span><?= h(
     date("l, j F Y"),
-) ?></span><div class=tools><a href="?p=Settings" class=avatar><?= h(
-    mb_strtoupper(mb_substr($admin["email"], 0, 1)),
+) ?></span><div class=tools><a href="?p=<?=owner()?"Settings":"Profile"?>" class=avatar><?= h(
+    mb_strtoupper(mb_substr($person["email"], 0, 1)),
 ) ?></a></div></header>
 <?php
 if ($error) {
@@ -315,7 +316,7 @@ if (isset($_SESSION["notice"])) {
 }
 ?>
 <div class=bar><h1><?= h($document ? $type : $page) ?></h1><div class=tools>
-<?php if (!$form && !$document) {
+<?php if (!$special&&!$form && !$document) {
     if ($page === "Dashboard") {
         linkAction("Order", "New order", 0, "btnx primary");
     } elseif ($page === "Reports") {
@@ -338,8 +339,12 @@ if (isset($_SESSION["notice"])) {
         }
     }
 } ?></div></div>
-<?php if ($form) {
+<?php if($special){
+if($page==="Recovery")recoveryScreen();else userScreen();
+} elseif ($form) {
+if($page==='Settings')echo '<div class="tools mb-3"><a href="?p=Users" class=btnx>Users & roles</a><a href="?p=Recovery" class=btnx>Backup & recovery</a></div>';
     renderForm($form);
+} elseif($ticket){ticketPreview($ticket,$width);
 } elseif ($document) {
     echo '<section class=panel><div class=bar><div><img width=76 src="' .
         h(logo()) .

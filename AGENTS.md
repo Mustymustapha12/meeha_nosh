@@ -1,6 +1,6 @@
 # Meeha’s Nosh development
 
-Keep v1 internal to one administrator. Reserve public shopping, tracking, payment gateways, customer sign-in and staff permissions for v2. Retain the supplied logo and documented brand variables, everyday wording, quick actions, clear empty states and mobile usability.
+Keep v1 internal with a protected owner and assignable staff roles. Reserve public shopping, tracking, payment gateways and customer sign-in for v2. Retain the supplied logo and documented brand variables, everyday wording, quick actions, clear empty states and mobile usability.
 
 Use modular PHP 8.3+, PDO prepared statements, HTML escaping, CSRF, protected uploads, private configuration and versioned MySQL migrations. Keep writes atomic and retry-safe. Never commit secrets, real business records, uploads or backups.
 

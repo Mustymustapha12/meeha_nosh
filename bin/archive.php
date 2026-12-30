@@ -17,6 +17,7 @@ check(
 );
 $tables = [
     "admin",
+    "staff",
     "parties",
     "items",
     "docs",

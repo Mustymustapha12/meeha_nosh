@@ -109,6 +109,7 @@ if (lines) {
 for (const form of document.querySelectorAll("form[method=post]"))
   form.addEventListener("submit", (e) => {
     const action = form.elements.namedItem("action").value;
+    if(action==="Restore" && !confirm("Replace business records and sign out everyone?")){e.preventDefault();return;}
     if (
       [
         "Credit",
