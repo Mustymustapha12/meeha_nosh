@@ -40,3 +40,5 @@ Admin links are logical. Party and output references are optional. Each table us
 | closings | Start, end, JSON snapshot of metrics and channel, notes |
 
 Units and rounding are explained in FINANCIAL_RULES.md. Recipe versions are new documents. Products are separate sellable records for each size and preparation, with one current pricing set. Contact records are shared across transactions.
+
+Migration 004 adds staff with unique email, hashed secret, additive grants, enabled state, session revision and creation time. Admin.epoch revokes all sessions on recovery. Audit.actor records the account identifier at posting. Migration 005 adds nullable parties.joined for new customer reporting. Existing contacts receive no invented signup date. Owner and staff identities are intentionally separate so role changes cannot remove the owner.

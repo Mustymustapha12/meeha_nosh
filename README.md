@@ -1,6 +1,6 @@
 # Meeha’s Nosh Services
 
-Private, single-owner kitchen management in PHP and MySQL. This is a development build. See [release gaps](docs/DEVELOPMENT_PROGRESS.md) before entering real records.
+Internal kitchen management in PHP and MySQL. The owner can assign eight team roles, restore encrypted backups and print paid invoices on 58 mm or 80 mm rolls. See the [verification record](docs/TEST_REPORT.md) and [deployment notes](docs/INSTALLATION.md).
 
 [Installation](docs/INSTALLATION.md) · [Owner guide](docs/USER_GUIDE.md) · [Accounting](docs/FINANCIAL_RULES.md) · [Reports](docs/REPORTING.md) · [Tests](docs/TEST_REPORT.md)
 

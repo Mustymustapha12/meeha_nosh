@@ -31,11 +31,13 @@ jobs:
           for migration in migrations/*.sql; do mysql -h 127.0.0.1 -uroot meeha < "$migration"; done
           php tests/ledger.php
           php tests/permissions.php
+          php tests/session.php
       - name: Exercise the owner workflow with fictional records
         run: |
           sed -i "s/SETUP_KEY=.*/SETUP_KEY=\"$(openssl rand -hex 24)\"/" .env
           php -S 127.0.0.1:8765 -t public > /tmp/meeha.log 2>&1 &
           export MEEHA_DEMO=disposable MEEHA_TEST_PASSWORD="$(openssl rand -hex 20)"
           node tests/browser.cjs seed
+          node tests/downloads.cjs
           node tests/owner.cjs
           ! grep -E 'Fatal error|PHP Warning' /tmp/meeha.log

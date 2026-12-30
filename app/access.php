@@ -380,3 +380,6 @@ function userScreen()
     }
     echo "</section>";
 }
+function validSession($identity,$session,$now){
+return $identity&&($session['until']??0)>$now&&hash_equals(fingerprint($identity),$session['hash']??'');
+}

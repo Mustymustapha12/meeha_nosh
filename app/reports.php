@@ -105,7 +105,10 @@ if (!in_array($type, array_merge(...array_values($reportGroups)))) {
 function dateParam($key, $default)
 {
     $d = $_GET[$key] ?? "";
-    return preg_match('/^\d{4}-\d\d-\d\d$/D', $d) && strtotime($d)
+    return preg_match('/^\d{4}-\d\d-\d\d$/D', $d) &&
+        $d >= "1000-01-01" &&
+        $d <= "9998-12-31" &&
+        date("Y-m-d", strtotime($d) ?: 0) === $d
         ? $d
         : $default;
 }
@@ -268,7 +271,7 @@ function reportRows($type, $a, $b)
             return $data;
         case "Cash flow":
             return rows(
-                "SELECT method Method,SUM(GREATEST(amount,0))/100 Inflows,SUM(GREATEST(-amount,0))/100 Outflows,SUM(amount)/100 Net FROM cash WHERE day BETWEEN ? AND ? GROUP BY method",
+                "SELECT method Method,SUM(GREATEST(amount,0))/100 Inflows,SUM(GREATEST(-amount,0))/100 Outflows,SUM(amount)/100 Net FROM cash c JOIN docs d ON d.id=c.doc WHERE d.kind!='Opening' AND c.day BETWEEN ? AND ? GROUP BY method",
                 ...$period,
             );
         case "Payments":
@@ -278,21 +281,7 @@ function reportRows($type, $a, $b)
             );
         case "Statements":
             $party = (int) ($_GET["party"] ?? 0);
-            return rows(
-                "SELECT d.id _doc,d.day Date,p.name Account,d.ref Reference,d.kind Type,d.total/100 ChangeDue FROM docs d JOIN parties p ON p.id=d.party WHERE d.day BETWEEN ? AND ? AND COALESCE(d.status,'')!='Cancelled' AND (?=0 OR p.id=?) UNION ALL SELECT d.id,c.day,p.name,c.ref,c.method,IF(d.kind='Order',-c.amount,c.amount)/100 FROM cash c JOIN docs d ON c.doc=d.id JOIN parties p ON p.id=d.party WHERE c.day BETWEEN ? AND ? AND COALESCE(d.status,'')!='Cancelled' AND (?=0 OR p.id=?) UNION ALL SELECT d.id,c.day,p.name,d.ref,'Credit',-c.amount/100 FROM credits c JOIN docs d ON c.doc=d.id JOIN parties p ON p.id=d.party WHERE c.day BETWEEN ? AND ? AND (?=0 OR p.id=?) ORDER BY Date",
-                $a,
-                $b,
-                $party,
-                $party,
-                $a,
-                $b,
-                $party,
-                $party,
-                $a,
-                $b,
-                $party,
-                $party,
-            );
+            return statements($a, $b, $party);
         case "Status history":
             return rows(
                 "SELECT d.id _doc,d.ref Reference,h.day Date,h.status Status,h.invoice Invoice FROM history h JOIN docs d ON d.id=h.doc WHERE h.day BETWEEN ? AND ? ORDER BY h.id DESC",

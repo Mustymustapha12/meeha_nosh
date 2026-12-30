@@ -315,3 +315,64 @@ function drilldown($row, $type)
             ]),
         );
 }
+function statements($a, $b, $party)
+{
+    $events = rows(
+        "SELECT d.party,d.id _doc,d.day event_day,d.ref,d.kind description,d.total delta,0 seq FROM docs d WHERE d.party IS NOT NULL AND d.kind IN ('Order','Purchase') AND d.day<=? AND (?=0 OR d.party=?)
+    UNION ALL SELECT d.party,d.id,c.day,c.ref,c.method,IF(d.kind='Order',-c.amount,c.amount),c.id FROM cash c JOIN docs d ON d.id=c.doc WHERE d.party IS NOT NULL AND c.day<=? AND (?=0 OR d.party=?)
+    UNION ALL SELECT d.party,d.id,c.day,d.ref,'Credit',-c.amount,c.id FROM credits c JOIN docs d ON d.id=c.doc WHERE d.party IS NOT NULL AND c.day<=? AND (?=0 OR d.party=?)
+    UNION ALL SELECT d.party,d.id,h.day,d.ref,'Cancellation',-d.total,h.id FROM history h JOIN docs d ON d.id=h.doc WHERE d.party IS NOT NULL AND h.status='Cancelled' AND h.day<=? AND (?=0 OR d.party=?)
+    ORDER BY party,event_day,_doc,seq",
+        ...array_merge(...array_fill(0, 4, [$b, $party, $party])),
+    );
+    $accounts = array_column(
+        rows("SELECT id,name,kind FROM parties"),
+        "name",
+        "id",
+    );
+    $balances = [];
+    $open = [];
+    $out = [];
+    foreach ($events as $event) {
+        $id = $event["party"];
+        $balances[$id] ??= 0;
+        if ($event["event_day"] < $a) {
+            $balances[$id] += $event["delta"];
+            continue;
+        }
+        if (!isset($open[$id])) {
+            $out[] = [
+                "Date" => $a,
+                "Account" => $accounts[$id],
+                "Reference" => "—",
+                "Type" => "Opening balance",
+                "ChangeDue" => "0.00",
+                "Running balance" => decimal($balances[$id]),
+            ];
+            $open[$id] = true;
+        }
+        $balances[$id] += $event["delta"];
+        $out[] = [
+            "_doc" => $event["_doc"],
+            "Date" => $event["event_day"],
+            "Account" => $accounts[$id],
+            "Reference" => $event["ref"],
+            "Type" => $event["description"],
+            "ChangeDue" => decimal($event["delta"]),
+            "Running balance" => decimal($balances[$id]),
+        ];
+    }
+    foreach ($balances as $id => $balance) {
+        if (!isset($open[$id]) && ($balance || $party)) {
+            $out[] = [
+                "Date" => $a,
+                "Account" => $accounts[$id],
+                "Reference" => "—",
+                "Type" => "Opening balance",
+                "ChangeDue" => "0.00",
+                "Running balance" => decimal($balance),
+            ];
+        }
+    }
+    return $out;
+}

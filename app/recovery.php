@@ -161,7 +161,6 @@ function recoverBusiness($action)
     check($data["version"] === 5, "Backup version does not match.");
     $safety =
         "before-" . date("Ymd-His") . "-" . bin2hex(random_bytes(6)) . ".enc";
-    privateWrite("$dir/$safety", $make());
     $files = ARCHIVE_DIR . "/files";
     if (!is_dir($files)) {
         check(mkdir($files, 0700, true));
@@ -178,6 +177,9 @@ function recoverBusiness($action)
             privateWrite("$files/$file", $image);
         }
     }
+    // Only missing files have been recovered. Snapshot the intact current records
+    // before replacing any rows. An existing image is never overwritten.
+    privateWrite("$dir/$safety", $make());
     foreach (array_reverse(BUSINESS_TABLES) as $table) {
         if ($table === "cash") {
             query("UPDATE cash SET reversal=NULL");

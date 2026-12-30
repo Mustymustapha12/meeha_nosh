@@ -183,6 +183,62 @@ try {
     expect(lineRevenue() - $beforeLines, 2050);
     $daily = groupedSales("Daily sales", today(), today());
     expect($daily[0]["Revenue"] * 100, $base["Revenue"] + 205000);
+    require __DIR__ . "/../app/insights.php";
+    $ledger = statements(today(), today(), $supplier);
+    expect(end($ledger)["Running balance"], 0);
+    $expense = postOp("Expense", [
+        "amount" => 340,
+        "method" => "Cash",
+        "label" => "Gas",
+    ]);
+    $entry = totalOf("SELECT id FROM cash WHERE doc=?", $expense);
+    $expected = summary(today(), today())["Net profit"] + 34000;
+    postOp("Reverse", ["id" => $entry, "memo" => "Entered twice"]);
+    expect(summary(today(), today())["Net profit"], $expected);
+    try {
+        postOp("Reverse", ["id" => $entry, "memo" => "Repeat"]);
+        throw new Exception("Duplicate reversal");
+    } catch (DomainException) {
+    }
+    $before = item($f);
+    query("SAVEPOINT test_batch");
+    try {
+        postOp("Production", [
+            "stock" => [$f, $f],
+            "units" => [1, 50],
+            "item" => $p,
+            "expected" => 10,
+            "qty" => 10,
+        ]);
+        throw new Exception("Insufficient ingredients accepted");
+    } catch (DomainException) {
+        query("ROLLBACK TO SAVEPOINT test_batch");
+    }
+    expect(item($f)["worth"], $before["worth"]);
+    expect(item($f)["qty"], $before["qty"]);
+    expect(convertUnit(2000, "L", "ml"), 2000000);
+    postOp("Customer", ["name" => "Fictional customer"]);
+    $buyer = totalOf("SELECT MAX(id) FROM parties");
+    $booking = postOp("Order", [
+        "stock" => [$p],
+        "units" => [1],
+        "tier" => "Retail",
+        "service" => "Pickup",
+        "party" => $buyer,
+        "paid" => 250,
+        "method" => "Cash",
+    ]);
+    $ledger = statements(today(), today(), $buyer);
+    expect(end($ledger)["Running balance"], 300);
+    postOp("Payment", [
+        "id" => $booking,
+        "direction" => "Refund",
+        "amount" => 250,
+        "method" => "Cash",
+    ]);
+    postOp("Status", ["id" => $booking, "status" => "Cancelled"]);
+    $ledger = statements(today(), today(), $buyer);
+    expect(end($ledger)["Running balance"], 0);
     echo "Ledger tests passed\n";
 } finally {
     $db->rollBack();

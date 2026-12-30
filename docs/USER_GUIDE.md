@@ -12,3 +12,33 @@ Start under Settings. Check your contact line, currency, time zone, delivery fee
 8. Use Reports, pick a report and dates, then Apply. Review before exporting. Open Closings, select a payment method and daily, weekly or monthly dates, enter the actual count and notes. Check the saved difference. To correct a count save a new revision for the same range with the reason and prior revision number.
 
 Sign out from the bottom of the menu. The mobile menu opens from the top-left button.
+
+## Add team members
+
+Open Settings → Users & roles → Create user. Enter their name, a unique email and a password of 12–72 bytes. Select one or more roles. Permissions combine. Enter your own password to confirm. Share the initial password securely and have the new user change it in Profile. Use Edit access to replace a password, change roles or disable access. Each change ends the user's existing sessions.
+
+| Role | What the person can do |
+| --- | --- |
+| Administrator | Manage operations, reports, activity and non-administrator team accounts |
+| Manager | Manage all operating modules, view reports and review activity |
+| Sales | Manage customers, bookings and immediate sales, including initial payments |
+| Cashier | Handle sales and record subsequent payments and payment refunds |
+| Finance | Record payments, credits, reversals, opening balances, expenses and closings. View reports, suppliers and purchases |
+| Inventory | Maintain items, stock, suppliers and purchases, including payment at purchase |
+| Production | Manage plans, recipes and batches. View ingredients, products and stock |
+| Analyst | Read and export business reports and underlying records |
+
+The original owner alone controls Settings, recovery and assignment of administrators. Reports include financial and customer information. Assign access accordingly. Disable departed users to preserve audit history.
+
+## Print a thermal invoice
+
+Open Sales and select View on a fulfilled order. Pick 58 mm or 80 mm. For a thermal printer select the matching roll in the printer driver, no headers, no margins and actual size. PDF produces a roll-width file with a length based on the content. For physical margins, use the printer driver's printable-area setting if needed.
+
+The stamp follows the live balance. A fully paid sale shows PAID. Partial payments, zero-charge sales and fully credited invoices have separate labels. Payment refunds can reopen the balance. An unfulfilled booking has an order summary until it is completed. See the [58 mm](screens/invoice58.png) and [80 mm](screens/invoice80.png) samples.
+
+## Protect and restore the business
+
+1. Open Settings → Backup & recovery. Enter your owner password and a separate backup passphrase of at least 20 characters twice. Download the encrypted file. Store a secure copy of the installation key separately as described in INSTALLATION.md.
+2. To restore, stop recording transactions, make a fresh backup and confirm the desired file date. Select the encrypted file or choose a safety copy in the restore form. Enter the owner password, the passphrase for that file and the word RESTORE. Confirm the prompt.
+3. Sign in again and compare inventory, recent orders, payment balances, reports and receipt images. Recovery restores business records and configuration. Current passwords, staff access and audit records are retained. All existing sessions expire.
+4. To undo a restore, select the timestamped safety copy created immediately before it and use the same passphrase supplied for that restore. Keep enough private disk space for both copies.

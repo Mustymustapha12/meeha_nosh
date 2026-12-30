@@ -11,6 +11,26 @@ session_start([
     "cookie_samesite" => "Strict",
     "cookie_secure" => !empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off",
 ]);
+// Reject malformed request shapes before rendering or validating values.
+foreach ([$_GET, $_POST] as $source => $params) {
+    foreach ($params as $k => $v) {
+        $collection =
+            $source === 0
+                ? $k === "match"
+                : in_array(
+                    $k,
+                    ["stock", "measure", "units", "value", "roles"],
+                    true,
+                );
+        if (
+            $collection !== is_array($v) ||
+            ($collection && (count($v) > 100 || array_filter($v, "is_array")))
+        ) {
+            http_response_code(400);
+            exit("Invalid form data. Please reload and try again.");
+        }
+    }
+}
 require "../app/db.php";
 require "../app/common.php";
 require "../app/access.php";
@@ -19,10 +39,7 @@ $admin = one("SELECT * FROM admin");
 $settings = ($admin ? json_decode($admin["settings"], true) : []) + $defaults;
 date_default_timezone_set($settings["timezone"]);
 $person = identity((int) ($_SESSION["uid"] ?? 0));
-$auth =
-    $person &&
-    ($_SESSION["until"] ?? 0) > time() &&
-    hash_equals(fingerprint($person), $_SESSION["hash"] ?? "");
+$auth=validSession($person,$_SESSION,time());
 if (!$auth) {
     $person = [];
 }
@@ -72,6 +89,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         );
         $action = required("action");
         if ($action === "Logout") {
+            if ($auth) {
+                add("audit", [
+                    "event" => "Logout",
+                    "detail" => "Signed out",
+                    "actor" => $person["email"],
+                    "token" => bin2hex(random_bytes(24)),
+                ]);
+            }
             session_destroy();
             header("Location: ./");
             exit();
@@ -109,6 +134,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $db->beginTransaction();
         if ($admin) {
             $admin = one("SELECT * FROM admin WHERE id=1 FOR UPDATE");
+            $settings = json_decode($admin["settings"], true) + $defaults;
+            date_default_timezone_set($settings["timezone"]);
             if ($auth) {
                 check(
                     ($fresh = identity($person["id"])) &&

@@ -114,6 +114,7 @@ function tableView($data, $limit = false)
                     "Outflows",
                     "Net",
                     "ChangeDue",
+                    "Running balance",
                     "Previous",
                     "Profit",
                     "Purchases",
@@ -556,6 +557,24 @@ if (isset($_SESSION["notice"])) {
             h(json_encode($values)) .
             '" data-title="' .
             h($type) .
+            '"></canvas></div>';
+    }
+    if ($type === "Comparison") {
+        $values = [];
+        foreach ([[$a, $b], [$before, $until]] as [$start, $end]) {
+            $s = summary($start, $end);
+            $values[] = [
+                "label" => "$start – $end",
+                "data" => [
+                    $s["Revenue"] / 100,
+                    $s["Expenses"] / 100,
+                    $s["Gross profit"] / 100,
+                    $s["Net profit"] / 100,
+                ],
+            ];
+        }
+        echo '<div class=chart><canvas id=compare data-values="' .
+            h(json_encode($values)) .
             '"></canvas></div>';
     }
     if ($sums) {

@@ -11,10 +11,14 @@
 | Automation · 2c05200 and 9d9c41c | MySQL Actions checks passed at 2c05200. Added browser CI and locally exercised protected documents and report downloads. |
 | Lot and tax work · b4ff643 and f92999d | Added migration 003, expiry-aware physical allocations, plan links and proportional credit tax. The expanded CI suite detected a JIT startup warning. Disabled incompatible JIT and coverage. Repeated local ledger, backup and browser checks. |
 
-## Release gaps
+## Version 1 scope update
 
-This development branch remains untagged. The implementation groups similar documents into shared tables. It still needs further reporting detail and controls, settings-based recovery, and verification listed in TEST_REPORT.md. Some corrections require a new compensating entry. Closing revisions are append-only and do not lock periods. Customer performance ranking uses pre-credit amounts. Shared-host deployment and independent owner acceptance are outstanding.
+| Commit | Result |
+| --- | --- |
+| d0d332e | Migration 004, eight role assignments, session revocation, Settings recovery, thermal invoices and protected file routes. Corrected an empty thermal PDF and checked both paper sizes. |
+| 4f58206 | Migration 005, expanded report controls, contact edits, keyboard navigation, role matrix and browser tests. GitHub run 52786214132 passed on MySQL 8.4. |
+| Recovery and statements | Added account running balances, comparative charts and a 195-response download check. An attachment-loss test exposed the restore order dependency. Recovery now recreates missing images before the safety snapshot. |
 
-## Packaging review
+## Deployment checks
 
-At bf7c7dc product group and period revenue reconciled after credits. The clean ZIP workflow caught manual entry being changed during automatic recipe scaling. The correction limits scaling to an explicit recipe button. tests/browser.cjs checks output, stock, cost and profit in the exported ledger.
+Use the installation guide, verify the real printer's available width, and test backup storage, HTTPS and account access on the selected host. No live business data or hosting credentials are included. Captured screenshots use fictional transactions only.

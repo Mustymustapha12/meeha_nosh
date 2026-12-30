@@ -23,7 +23,17 @@ foreach ($_GET["match"] ?? [] as $k => $v) {
         $meta .= " · " . $k . " = " . $v;
     }
 }
-if (!empty($_GET["itemFilter"])) {
+if (
+    !empty($_GET["itemFilter"]) &&
+    in_array($type, [
+        "Sales",
+        "Orders",
+        "Outstanding",
+        "Purchases",
+        "Payments",
+        "Upcoming",
+    ])
+) {
     $meta .=
         " · Contains " .
         (one("SELECT name FROM items WHERE id=?", (int) $_GET["itemFilter"])[
@@ -31,7 +41,7 @@ if (!empty($_GET["itemFilter"])) {
         ] ??
             "");
 }
-if (!empty($_GET["party"])) {
+if ($type === "Statements" && !empty($_GET["party"])) {
     $meta .=
         " · " .
         (one("SELECT name FROM parties WHERE id=?", (int) $_GET["party"])[

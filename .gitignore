@@ -7,3 +7,9 @@
 .DS_Store
 /public/assets/*
 !/public/assets/logo.png
+
+# Business recovery and local secrets
+*.enc
+*.key
+.env.*
+!.env.example

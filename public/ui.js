@@ -248,3 +248,22 @@ reports?.addEventListener("change", () => {
 });
 if (new URLSearchParams(location.search).has("print"))
   addEventListener("load", () => window.print());
+const comparison = $("#compare");
+if (comparison) {
+  const datasets = JSON.parse(comparison.dataset.values);
+  datasets.forEach((r, i) => {
+    r.backgroundColor = ["#cb2245", "#257768"][i];
+    r.borderRadius = 4;
+  });
+  new Chart(comparison, {
+    type: "bar",
+    data: {
+      labels: ["Revenue", "Expenses", "Gross profit", "Net profit"],
+      datasets,
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom" } },
+    },
+  });
+}

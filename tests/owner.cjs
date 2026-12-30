@@ -220,6 +220,8 @@ const password = process.env.MEEHA_TEST_PASSWORD,
   const attachment =
     "private/files/" + new URL(host + img).searchParams.get("file");
   assert.match(attachment, /^private\/files\/[a-f0-9]{40}\.png$/);
+  // Move only this fixture generated during the disposable test. Recovery must recreate it.
+  fs.renameSync(attachment, attachment + ".testcopy");
   await post(owner, "Restore", restore);
   await login(owner, "owner@example.invalid", password);
   await owner.goto(host + link);
