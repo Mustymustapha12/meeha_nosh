@@ -6,6 +6,7 @@ $settings=$defaults;
 date_default_timezone_set('Africa/Lagos');
 function expect($actual,$expected){if($actual!=$expected)throw new Exception("$actual != $expected");}
 function postOp($action,$data){$_POST=$data;operate($action);return one('SELECT MAX(id) n FROM docs')['n'];}
+require __DIR__."/../app/accounting.php";$base=summary(today(),today());
 $db->beginTransaction();
 try{
 postOp('Ingredient',['name'=>'Flour','unit'=>'kg']);$f=one('SELECT MAX(id) n FROM items')['n'];
@@ -27,5 +28,6 @@ postOp('Payment',['id'=>$order,'amount'=>1450,'method'=>'Cash']);expect(paid($or
 try{pay($order,1);throw new Exception('overpayment accepted');}catch(DomainException){}
 postOp('Payment',['id'=>$order,'direction'=>'Refund','amount'=>50,'method'=>'Cash']);expect(paid($order),190000);
 postOp('Expense',['amount'=>200,'label'=>'Gas','method'=>'Cash']);
+$s=summary(today(),today());foreach(["Revenue"=>195000,"Payments"=>190000,"Net profit"=>135000,"Closing cash"=>-55000,"Outstanding"=>5000,"Stock value"=>585000] as $k=>$v)expect($s[$k]-$base[$k],$v);
 echo "Ledger tests passed\n";
 }finally{$db->rollBack();}
