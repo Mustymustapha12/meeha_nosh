@@ -125,7 +125,7 @@ $b = dateParam("to", today());
 if ($a > $b) {
     [$a, $b] = [$b, $a];
 }
-$days = new DateTime($a)->diff(new DateTime($b))->days + 1;
+$days = (new DateTime($a))->diff(new DateTime($b))->days + 1;
 $before = dateParam("since", date("Y-m-d", strtotime("$a -$days days")));
 $until = dateParam("until", date("Y-m-d", strtotime("$a -1 day")));
 function reportRows($type, $a, $b)

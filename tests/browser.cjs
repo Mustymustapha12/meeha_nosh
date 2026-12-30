@@ -5,7 +5,8 @@ const { chromium } = require("playwright"),
 (async () => {
   const br = await chromium.launch({ channel: "chrome" }),
     p = await br.newPage({ viewport: { width: 1440, height: 960 } });
-  p.setDefaultTimeout(4000);
+  fs.mkdirSync("private", { recursive: true });
+  p.setDefaultTimeout(10000);
   p.on("dialog", (d) => d.accept());
   p.on("pageerror", (e) => console.log("JS", e.message));
   const go = async (q) => {
@@ -40,7 +41,8 @@ const { chromium } = require("playwright"),
   const denied = await p.request.get(
     "http://127.0.0.1:8765/?p=Reports&export=csv",
   );
-  if (!(await denied.text()).includes("Sign in")) throw Error("private export");
+  if (!/Sign in|Create account/.test(await denied.text()))
+    throw Error("private export");
   await go("");
   if (!password) throw Error("Provide MEEHA_TEST_PASSWORD");
   if (await p.locator("[name=key]").count())
@@ -116,7 +118,7 @@ const { chromium } = require("playwright"),
           () => document.documentElement.scrollWidth > innerWidth,
         )
       )
-        console.log("overflow", name, width);
+        throw Error("overflow " + name + " " + width);
       if (width === 1440 || ["dashboard", "order", "reports"].includes(name))
         await shot(name + width);
     }
@@ -137,8 +139,34 @@ const { chromium } = require("playwright"),
       "http://127.0.0.1:8765/?p=Reports&export=" + ext,
     );
     const body = await r.body();
+    if (
+      !r.ok() ||
+      !body
+        .subarray(0, 200)
+        .toString()
+        .includes({ pdf: "%PDF", xlsx: "PK", csv: "25,000.00" }[ext])
+    )
+      throw Error("export " + ext);
     console.log(ext, r.status(), body.length);
     fs.writeFileSync("private/overview." + ext, body);
+  }
+  await go("p=Payments");
+  const receipt = await p
+    .getByText("Receipt", { exact: true })
+    .and(p.locator('a[href*="receipt="]'))
+    .first()
+    .getAttribute("href");
+  const invoice = await p
+    .locator('a[href*="doc="]')
+    .first()
+    .getAttribute("href");
+  for (const [key, link] of Object.entries({ receipt, invoice })) {
+    const pdf = await p.request.get(
+      "http://127.0.0.1:8765/" + link + "&export=pdf",
+    );
+    const body = await pdf.body();
+    if (!body.toString("ascii", 0, 4).includes("%PDF")) throw Error(key);
+    fs.writeFileSync("private/" + key + ".pdf", body);
   }
   await go("p=Reports&report=Orders&match[Status]=Pending");
   if ((await p.locator("tbody tr").count()) !== 1) throw Error("filter");

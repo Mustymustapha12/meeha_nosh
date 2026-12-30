@@ -79,7 +79,7 @@ if ($ext === "xlsx") {
     header(
         "Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
-    new PhpOffice\PhpSpreadsheet\Writer\Xlsx($book)->save("php://output");
+    (new PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save("php://output");
     exit();
 }
 $logo = base64_encode(
