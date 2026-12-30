@@ -164,19 +164,7 @@ function reportRows($type, $a, $b)
     $stock =
         "SELECT id _item,name Item,category Category,variant Variant,qty/1000 Quantity,unit Unit,minimum/1000 Minimum,worth/100 AS Worth,IF(qty=0,'Out of stock',IF(qty<=minimum,'Low','In stock')) AS Availability FROM items";
     if (str_starts_with($type, "Sales by")) {
-        $col = match ($type) {
-            "Sales by product" => "e.label",
-            "Sales by category" => "e.category",
-            "Sales by customer" => "COALESCE(p.name,'Walk-in')",
-            "Monthly sales" => "DATE_FORMAT(h.day,'%Y-%m')",
-            default => "d.label",
-        };
-        return rows(
-            "SELECT $col AS Segment,SUM(e.qty)/1000 Pieces,SUM(e.amount)/100 AS Subtotal,SUM(e.cost)/100 AS Cost,SUM(e.amount-e.cost)/100 AS 'Before discounts' " .
-                $docs .
-                " JOIN entries e ON e.doc=d.id WHERE h.day BETWEEN ? AND ? GROUP BY $col ORDER BY SUM(e.amount) DESC",
-            ...$period,
-        );
+        return lineSales($type,$a,$b);
     }
     switch ($type) {
         case "Customers":

@@ -17,6 +17,17 @@ function postOp($action, $data)
     return one("SELECT MAX(id) n FROM docs")["n"];
 }
 require __DIR__ . "/../app/accounting.php";
+require __DIR__ . "/../app/analytics.php";
+function lineRevenue()
+{
+    return array_sum(
+        array_column(
+            lineSales("Sales by product", today(), today()),
+            "Revenue",
+        ),
+    );
+}
+$beforeLines = lineRevenue();
 $base = summary(today(), today());
 $db->beginTransaction();
 try {
@@ -169,6 +180,9 @@ try {
     );
     expect($close["Channel"], "Bank transfer");
     expect($close["Difference"], -$close["Closing cash"]);
+    expect(lineRevenue() - $beforeLines, 2050);
+    $daily = groupedSales("Daily sales", today(), today());
+    expect($daily[0]["Revenue"] * 100, $base["Revenue"] + 205000);
     echo "Ledger tests passed\n";
 } finally {
     $db->rollBack();

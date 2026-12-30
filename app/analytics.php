@@ -11,7 +11,11 @@ function groupedSales($type, $a, $b)
         default => "DATE_FORMAT(h.day,'%Y-%m')",
     };
     return rows(
-        "SELECT $group Segment,COUNT(*) Orders,SUM(total-tax+discount-extra)/100 Subtotal,SUM(discount)/100 Discount,SUM(extra)/100 Delivery,SUM(total-tax)/100 Revenue,SUM(cost)/100 Cost,SUM(total-tax-cost)/100 Gross FROM docs d JOIN history h ON h.doc=d.id AND h.invoice IS NOT NULL WHERE h.day BETWEEN ? AND ? GROUP BY $group ORDER BY Segment",
+        "SELECT $group Segment,SUM(h.posted) Orders,SUM(h.subtotal)/100 Subtotal,SUM(h.discount)/100 Discount,SUM(h.extra)/100 Delivery,SUM(h.credit)/100 Credits,SUM(h.net)/100 Revenue,SUM(h.cost)/100 Cost,SUM(h.net-h.cost)/100 Gross
+FROM (SELECT t.doc,t.day,1 posted,d.total-d.tax+d.discount-d.extra subtotal,d.discount,d.extra,0 credit,d.total-d.tax net,d.cost FROM docs d JOIN history t ON t.doc=d.id AND t.invoice IS NOT NULL WHERE t.day BETWEEN ? AND ?
+UNION ALL SELECT doc,day,0,0,0,0,amount-tax,tax-amount,0 FROM credits WHERE day BETWEEN ? AND ?) h JOIN docs d ON d.id=h.doc GROUP BY $group ORDER BY Segment",
+        $a,
+        $b,
         $a,
         $b,
     );
@@ -63,4 +67,65 @@ function extraReport($type, $a, $b)
         ),
         default => groupedSales($type, $a, $b),
     };
+}
+
+// Allocate cumulative invoice value, then take differences so each document
+// reconciles to the last kobo even when its lines cannot divide evenly.
+function lineSales($type, $a, $b)
+{
+    $events = rows(
+        "SELECT d.id,d.label channel,COALESCE(p.name,'Walk-in') customer,e.item,e.label product,e.category,e.qty,e.amount,e.cost,x.posted,x.net
+ FROM (SELECT h.doc,1 posted,d.total-d.tax net FROM history h JOIN docs d ON d.id=h.doc WHERE h.invoice IS NOT NULL AND h.day BETWEEN ? AND ?
+ UNION ALL SELECT doc,0,-SUM(amount-tax) FROM credits WHERE day BETWEEN ? AND ? GROUP BY doc) x
+ JOIN docs d ON x.doc=d.id JOIN entries e ON d.id=e.doc LEFT JOIN parties p ON p.id=d.party ORDER BY d.id,x.posted,e.id",
+        $a,
+        $b,
+        $a,
+        $b,
+    );
+    $groups = [];
+    $out = [];
+    foreach ($events as $line) {
+        $groups[$line["id"] . "-" . $line["posted"]][] = $line;
+    }
+    $column = match ($type) {
+        "Sales by product" => "product",
+        "Sales by customer" => "customer",
+        "Sales by category" => "category",
+        default => "channel",
+    };
+    foreach ($groups as $lines) {
+        $basis = array_sum(array_column($lines, "amount")) ? "amount" : "qty";
+        $total = array_sum(array_column($lines, $basis));
+        $running = $allocated = 0;
+        foreach ($lines as $line) {
+            $running += $line[$basis];
+            $next = ratio(abs($line["net"]), $running, $total);
+            $segment = $line[$column] ?: "Uncategorised";
+            $out[$segment] ??= [
+                "Segment" => $segment,
+                "Pieces" => 0,
+                "Subtotal" => 0,
+                "Revenue" => 0,
+                "Cost" => 0,
+            ];
+            $out[$segment]["Revenue"] +=
+                ($line["net"] < 0 ? -1 : 1) * ($next - $allocated);
+            $allocated = $next;
+            if ($line["posted"]) {
+                $out[$segment]["Pieces"] += intdiv($line["qty"], 1000);
+                $out[$segment]["Subtotal"] += $line["amount"];
+                $out[$segment]["Cost"] += $line["cost"];
+            }
+        }
+    }
+    foreach ($out as &$row) {
+        $row["Gross"] = $row["Revenue"] - $row["Cost"];
+        foreach (["Subtotal", "Revenue", "Cost", "Gross"] as $k) {
+            $row[$k] = decimal($row[$k]);
+        }
+    }
+    unset($row);
+    usort($out, fn($l, $r) => $r["Pieces"] <=> $l["Pieces"]);
+    return $out;
 }
