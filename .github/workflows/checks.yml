@@ -1,0 +1,30 @@
+name: Application checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: meeha
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, pdo_mysql, gd, mbstring, zip, sodium
+      - run: composer install --no-interaction && composer audit
+      - run: npm ci && npm audit && sh build.sh
+      - run: find app bin public tests -name '*.php' -exec php -l {} \; | tee /tmp/lint && ! grep 'Errors parsing' /tmp/lint
+      - run: |
+          sed 's/host=localhost/host=127.0.0.1/; s/DB_USER=meeha/DB_USER=root/' .env.example > .env
+          for migration in migrations/*.sql; do mysql -h 127.0.0.1 -uroot meeha < "$migration"; done
+          php tests/ledger.php
