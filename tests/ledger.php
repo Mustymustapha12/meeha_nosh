@@ -1,33 +1,132 @@
 <?php
-require __DIR__.'/../app/db.php';
-require __DIR__.'/../app/common.php';
-require __DIR__.'/../app/operations.php';
-$settings=$defaults;
-date_default_timezone_set('Africa/Lagos');
-function expect($actual,$expected){if($actual!=$expected)throw new Exception("$actual != $expected");}
-function postOp($action,$data){$_POST=$data;operate($action);return one('SELECT MAX(id) n FROM docs')['n'];}
-require __DIR__."/../app/accounting.php";$base=summary(today(),today());
+require __DIR__ . "/../app/db.php";
+require __DIR__ . "/../app/common.php";
+require __DIR__ . "/../app/operations.php";
+$settings = $defaults;
+date_default_timezone_set("Africa/Lagos");
+function expect($actual, $expected)
+{
+    if ($actual != $expected) {
+        throw new Exception("$actual != $expected");
+    }
+}
+function postOp($action, $data)
+{
+    $_POST = $data;
+    operate($action);
+    return one("SELECT MAX(id) n FROM docs")["n"];
+}
+require __DIR__ . "/../app/accounting.php";
+$base = summary(today(), today());
 $db->beginTransaction();
-try{
-postOp('Ingredient',['name'=>'Flour','unit'=>'kg']);$f=one('SELECT MAX(id) n FROM items')['n'];
-postOp('Product',['name'=>'Beef','price'=>'500']);$p=one('SELECT MAX(id) n FROM items')['n'];
-postOp('Supplier',['name'=>'Mill']);$supplier=one('SELECT MAX(id) n FROM parties')['n'];
-$line=['stock'=>[$f],'units'=>[2]];
-postOp('Purchase',$line+['party'=>$supplier,'value'=>[2000],'paid'=>2000,'method'=>'Cash']);
-postOp('Adjustment',['item'=>$f,'qty'=>2,'amount'=>4000,'label'=>'Increase','notes'=>'test']);
-expect(item($f)['worth'],600000);
-$batch=['stock'=>[$f],'units'=>[500],'measure'=>['g'],'expected'=>10,'item'=>$p,'extra'=>250,'method'=>'Cash'];
-$recipe=postOp('Recipe',$batch);expect(doc($recipe)['total'],100000);
-postOp('Production',$batch+['qty'=>10]);
-expect(item($f)['qty'],3500);expect(item($p)['worth'],100000);
-$order=postOp('Order',['stock'=>[$p],'units'=>[4],'discount'=>100,'extra'=>50,'tier'=>'Retail','service'=>'Pickup','paid'=>500,'method'=>'Cash']);
-expect(doc($order)['total'],195000);expect(paid($order),50000);
-postOp('Status',['id'=>$order,'status'=>'Completed']);postOp('Status',['id'=>$order,'status'=>'Delivered']);
-expect(item($p)['qty'],6000);expect(doc($order)['cost'],40000);
-postOp('Payment',['id'=>$order,'amount'=>1450,'method'=>'Cash']);expect(paid($order),195000);
-try{pay($order,1);throw new Exception('overpayment accepted');}catch(DomainException){}
-postOp('Payment',['id'=>$order,'direction'=>'Refund','amount'=>50,'method'=>'Cash']);expect(paid($order),190000);
-postOp('Expense',['amount'=>200,'label'=>'Gas','method'=>'Cash']);
-$s=summary(today(),today());foreach(["Revenue"=>195000,"Payments"=>190000,"Net profit"=>135000,"Closing cash"=>-55000,"Outstanding"=>5000,"Stock value"=>585000] as $k=>$v)expect($s[$k]-$base[$k],$v);
-echo "Ledger tests passed\n";
-}finally{$db->rollBack();}
+try {
+    postOp("Ingredient", ["name" => "Flour", "unit" => "kg"]);
+    $f = one("SELECT MAX(id) n FROM items")["n"];
+    postOp("Product", ["name" => "Beef", "price" => "500"]);
+    $p = one("SELECT MAX(id) n FROM items")["n"];
+    postOp("Supplier", ["name" => "Mill"]);
+    $supplier = one("SELECT MAX(id) n FROM parties")["n"];
+    $line = ["stock" => [$f], "units" => [2]];
+    postOp(
+        "Purchase",
+        $line + [
+            "party" => $supplier,
+            "value" => [2000],
+            "paid" => 2000,
+            "method" => "Cash",
+        ],
+    );
+    postOp("Adjustment", [
+        "item" => $f,
+        "qty" => 2,
+        "amount" => 4000,
+        "label" => "Increase",
+        "notes" => "test",
+    ]);
+    expect(item($f)["worth"], 600000);
+    $batch = [
+        "stock" => [$f],
+        "units" => [500],
+        "measure" => ["g"],
+        "expected" => 10,
+        "item" => $p,
+        "extra" => 250,
+        "method" => "Cash",
+    ];
+    $recipe = postOp("Recipe", $batch);
+    expect(doc($recipe)["total"], 100000);
+    postOp("Production", $batch + ["qty" => 10]);
+    expect(item($f)["qty"], 3500);
+    expect(item($p)["worth"], 100000);
+    $order = postOp("Order", [
+        "stock" => [$p],
+        "units" => [4],
+        "discount" => 100,
+        "extra" => 50,
+        "tier" => "Retail",
+        "service" => "Pickup",
+        "paid" => 500,
+        "method" => "Cash",
+    ]);
+    expect(doc($order)["total"], 195000);
+    expect(paid($order), 50000);
+    postOp("Status", ["id" => $order, "status" => "Completed"]);
+    postOp("Status", ["id" => $order, "status" => "Delivered"]);
+    expect(item($p)["qty"], 6000);
+    expect(doc($order)["cost"], 40000);
+    postOp("Payment", ["id" => $order, "amount" => 1450, "method" => "Cash"]);
+    expect(paid($order), 195000);
+    try {
+        pay($order, 1);
+        throw new Exception("overpayment accepted");
+    } catch (DomainException) {
+    }
+    postOp("Payment", [
+        "id" => $order,
+        "direction" => "Refund",
+        "amount" => 50,
+        "method" => "Cash",
+    ]);
+    expect(paid($order), 190000);
+    postOp("Expense", ["amount" => 200, "label" => "Gas", "method" => "Cash"]);
+    $s = summary(today(), today());
+    foreach (
+        [
+            "Revenue" => 195000,
+            "Payments" => 190000,
+            "Net profit" => 135000,
+            "Closing cash" => -55000,
+            "Outstanding" => 5000,
+            "Stock value" => 585000,
+        ]
+        as $k => $v
+    ) {
+        expect($s[$k] - $base[$k], $v);
+    }
+    postOp("Credit", [
+        "id" => $order,
+        "amount" => 150,
+        "memo" => "Quality",
+        "method" => "Cash",
+    ]);
+    expect(paid($order), 180000);
+    $s = summary(today(), today());
+    expect($s["Revenue"] - $base["Revenue"], 180000);
+    expect($s["Outstanding"] - $base["Outstanding"], 0);
+    $pending = postOp("Order", [
+        "stock" => [$p, $p],
+        "units" => [1, 2],
+        "tier" => "Retail",
+        "service" => "Delivery",
+    ]);
+    postOp("Status", ["id" => $pending, "status" => "Cancelled"]);
+    expect(item($p)["qty"], 6000);
+    try {
+        move($order, $p, -7000, "Sale");
+        throw new Exception("negative inventory");
+    } catch (DomainException) {
+    }
+    echo "Ledger tests passed\n";
+} finally {
+    $db->rollBack();
+}
