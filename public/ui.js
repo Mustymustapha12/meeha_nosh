@@ -202,7 +202,7 @@ if (expected && lines && lines.dataset.kind === "Production") {
     );
   const cost = $("[name=extra]"),
     base = Number(cost.value);
-  expected.addEventListener("change", () => {
+  $("#scaleRecipe")?.addEventListener("click", () => {
     if (
       start > 0 &&
       Number(expected.value) > 0 &&
@@ -211,7 +211,7 @@ if (expected && lines && lines.dataset.kind === "Production") {
       for (const [el, n] of fields)
         el.value = ((n * expected.value) / start).toFixed(3);
       cost.value = ((base * expected.value) / start).toFixed(2);
-      $("[name=qty]").value = expected.value;
+
       cost.dispatchEvent(new Event("input", { bubbles: true }));
     }
   });

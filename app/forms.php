@@ -315,6 +315,7 @@ function renderForm($a)
                     ? decimal($recipe["expected"], 3)
                     : 10,
             );
+            if ($a==="Production"&&$recipe)echo '<button class=wide type=button id=scaleRecipe>Scale recipe to expected pieces</button>';
             if ($a !== "Plan") {
                 entryRows(
                     $a,

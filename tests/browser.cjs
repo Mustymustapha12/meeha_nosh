@@ -147,6 +147,17 @@ const { chromium } = require("playwright"),
         .includes({ pdf: "%PDF", xlsx: "PK", csv: "25,000.00" }[ext])
     )
       throw Error("export " + ext);
+    if (ext === "csv")
+      for (const figure of [
+        "₦20,675.00",
+        "₦3,125.00",
+        "₦17,275.00",
+        '"Produced #",96',
+        '"Finished stock #",46',
+      ]) {
+        if (!body.toString().includes(figure))
+          throw Error("Unexpected ledger, missing " + figure);
+      }
     console.log(ext, r.status(), body.length);
     fs.writeFileSync("private/overview." + ext, body);
   }

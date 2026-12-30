@@ -18,3 +18,8 @@ Use a disposable, freshly migrated database. Run `php tests/ledger.php`. Rolled-
 Verify concurrent writes, large exports and page breaks, tax edge cases, reversal sequences, backup attachments and failure recovery, timed session expiry, brute-force throttling, shared-host configuration and owner usability before release.
 
 [GitHub run 52782191061](https://github.com/Mustymustapha12/meeha_nosh/actions/runs/52782191061) passed on MySQL 8.4 with the expanded Chrome workflow at f92999d. Local follow-up assertions check tax-inclusive partial concessions, plan completion, physical lot usage, closing method, and daily and product revenue after credits.
+
+## Clean archive test
+
+Reinstalling the staging ZIP against a blank database exposed a focus-change bug in manual production. Automatic recipe scaling modified quantities while entering expected output. Scaling now requires the recipe-specific button and never changes usable output. The browser test asserts the output of 96 usable pieces, 46 remaining, NGN 3,125 cost of sales, NGN 17,275 stock value and NGN 20,675 net profit.
+The second clean ZIP installation passed these assertions and the complete Chrome workflow against a new 13-table database.

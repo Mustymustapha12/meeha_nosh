@@ -14,3 +14,7 @@
 ## Release gaps
 
 This development branch remains untagged. The implementation groups similar documents into shared tables. It still needs further reporting detail and controls, settings-based recovery, and verification listed in TEST_REPORT.md. Some corrections require a new compensating entry. Closing revisions are append-only and do not lock periods. Customer performance ranking uses pre-credit amounts. Shared-host deployment and independent owner acceptance are outstanding.
+
+## Packaging review
+
+At bf7c7dc product group and period revenue reconciled after credits. The clean ZIP workflow caught manual entry being changed during automatic recipe scaling. The correction limits scaling to an explicit recipe button. tests/browser.cjs checks output, stock, cost and profit in the exported ledger.
