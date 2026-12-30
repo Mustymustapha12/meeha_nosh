@@ -26,24 +26,33 @@ function thermalMarkup($r, $src)
 {
     global $settings;
     $html =
-        '<div class="ticket"><img src="' .
+        '<div class="ticket"><div class="brandMark"><img src="' .
         h($src) .
-        '" alt=""><div class="shop">' .
+        '" alt=""></div>' .
+        '<div class="shop">' .
         h($settings["name"]) .
-        "</div><div>" .
-        h($settings["contact"]) .
-        '</div><div class="rule">INVOICE · ' .
+        "</div>" .
+        ($settings["contact"]
+            ? '<div class="contact">' . h($settings["contact"]) . "</div>"
+            : "") .
+        '<div class="ticketTitle">INVOICE</div><div class="serial">' .
         h($r["invoice"]) .
-        "</div><div>" .
-        h($r["issued"] . " / " . $r["ref"]) .
-        "</div><div>" .
+        "</div>" .
+        '<table class="ticketMeta"><tr><td>Issued</td><td class="right">' .
+        h(date("d M Y", strtotime($r["issued"]))) .
+        "</td></tr>" .
+        '<tr><td>Order</td><td class="right">' .
+        h($r["ref"]) .
+        "</td></tr></table>" .
+        '<div class="buyer">' .
         h($r["name"] ?: "Walk-in") .
         "</div><div>" .
         h($r["label"]) .
-        "</div><div class=rule></div>";
+        "</div>" .
+        '<table class="headings"><tr><td>ITEM</td><td class="right">AMOUNT</td></tr></table>';
     $row = function ($label, $value, $bold = false) {
         return '<table class="' .
-            ($bold ? "emphasis" : "") .
+            ($label === "Balance" ? "balance" : ($bold ? "emphasis" : "")) .
             '"><tr><td>' .
             h($label) .
             '</td><td class="right">' .
@@ -79,14 +88,43 @@ function thermalMarkup($r, $src)
     $html .=
         $row("Received", $r["received"]) . $row("Balance", $r["due"], true);
     return $html .
-        '<div class="seal">' .
+        '<div class="signature" data-paid="' .
+        ($r["stamp"] === "PAID" ? "yes" : "no") .
+        '"><div class="seal">' .
         h($r["stamp"]) .
-        "</div><div>Thank you for your order!</div></div>";
+        '</div><div class="thanks">Thank you for your order!</div><div class="ornament">• &nbsp; ◆ &nbsp; •</div></div></div>';
 }
 function thermalStyle($width)
 {
     $size = $width === 58 ? 7.5 : 9;
-    return ".ticket{box-sizing:border-box;text-align:center;color:#111;background:white;font:{$size}pt/1.35 'DejaVu Sans',Arial,sans-serif;word-wrap:break-word;overflow-wrap:anywhere;padding:2mm}.ticket img{width:13mm;display:block;margin:0 auto 2mm}.ticket .shop{font-weight:bold;font-size:11pt}.ticket .rule{border-top:.3mm dashed #222;margin-top:2mm;padding-top:1.6mm;font-weight:bold}.ticket table{table-layout:fixed;width:100%;border-collapse:collapse;font-size:inherit}.ticket td{padding:.65mm 0;text-align:left;color:#111;white-space:normal;word-wrap:break-word;font-size:inherit;border:0}.ticket .right{text-align:right;width:56%}.ticket .product{font-weight:bold;text-align:left}.ticket .emphasis{font-weight:bold;border-top:.25mm solid #111}.ticket .seal{display:inline-block;font-weight:bold;letter-spacing:1px;font-size:12pt;border:1mm double #111;padding:1mm 3mm;margin:3mm auto;page-break-inside:avoid}";
+    $title = $width === 58 ? 9.5 : 12;
+    $small = $width === 58 ? 7 : 8;
+    return <<<CSS
+    .ticket{box-sizing:border-box;text-align:center;color:#111;background:white;font:{$size}pt/1.32 'DejaVu Sans',Arial,sans-serif;word-wrap:break-word;overflow-wrap:anywhere;padding:3mm}
+    .ticket img{width:15mm;display:block;margin:0 auto 1.5mm}
+    .ticket .shop{font-weight:bold;font-size:{$title}pt;line-height:1.2}
+    .ticket .contact{margin-top:1mm}
+    .ticket .ticketTitle{margin:2.5mm 0 .6mm;border-top:.4mm solid;padding-top:2mm;font-size:{$small}pt;letter-spacing:1mm;font-weight:bold}
+    .ticket .serial{font-size:11pt;font-weight:bold;letter-spacing:.25mm}
+    .ticket table{table-layout:fixed;width:100%;border-collapse:collapse;font-size:inherit;page-break-inside:avoid}
+    .ticket td{padding:.75mm 0;text-align:left;color:inherit;white-space:normal;word-wrap:break-word;font-size:inherit;border:0}
+    .ticket .right{text-align:right;width:58%}
+    .ticket .ticketMeta{margin-top:1.6mm}
+    .ticket .ticketMeta td{padding:.35mm 0}
+    .ticket .ticketMeta .right{font-weight:bold}
+    .ticket .buyer{margin:1.5mm 0 .3mm;border-top:.25mm dashed;padding-top:1.7mm;font-weight:bold}
+    .ticket .headings{margin-top:2.4mm;font-size:{$small}pt;letter-spacing:.35mm;font-weight:bold;border-top:.35mm solid;border-bottom:.25mm solid}
+    .ticket .headings td{padding:1mm 0}
+    .ticket .product{margin-top:1.6mm;font-weight:bold;text-align:left;page-break-after:avoid}
+    .ticket .rule{margin:1.4mm 0;border-top:.25mm dashed}
+    .ticket .emphasis{font-weight:bold;border-top:.25mm solid}
+    .ticket .balance{font-weight:bold;border-top:.45mm solid;border-bottom:.45mm solid;margin:1mm 0}
+    .ticket .balance td{padding:1.65mm 0}
+    .ticket .signature{page-break-inside:avoid}
+    .ticket .seal{display:inline-block;font-weight:bold;letter-spacing:.55mm;font-size:11pt;border:1mm double;padding:1mm 3mm;margin:2.5mm auto}
+    .ticket .thanks{font:italic 9pt 'DejaVu Serif',Georgia,serif}
+    .ticket .ornament{font-size:7pt;margin-top:1mm}
+    CSS;
 }
 function ticketPreview($ticket, $width)
 {

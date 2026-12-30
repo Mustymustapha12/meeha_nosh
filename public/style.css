@@ -737,3 +737,69 @@ td .tools {
     break-inside: avoid;
   }
 }
+@media screen {
+  .ticketBox {
+    background:
+      radial-gradient(#dcd2cc 0.7px, transparent 0.8px) 0 0 / 12px 12px,
+      #f5f1ed;
+    padding-bottom: 36px;
+  }
+  .ticketBox > .bar {
+    background: #fff;
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .ticketBox > p {
+    text-align: center;
+    font-size: 13px;
+    margin: 16px auto 24px;
+    max-width: 56ch;
+  }
+  .ticketBox .ticket {
+    color: var(--plum);
+    border-top: 4px solid var(--red);
+    border-radius: 3px;
+    box-shadow:
+      0 2px 5px #37162310,
+      0 14px 34px #37162317;
+    font-variant-numeric: tabular-nums;
+  }
+  .ticketBox .ticketTitle,
+  .ticketBox .ornament {
+    color: var(--red);
+  }
+  .ticketBox .ticket .buyer,
+  .ticketBox .ticket .rule {
+    border-color: #bda9aa;
+  }
+  .ticketBox .ticket .headings {
+    color: var(--wine);
+  }
+  .ticketBox .ticket .balance {
+    background: #fff3f5;
+    color: var(--wine);
+  }
+  .ticketBox .ticket .balance td {
+    padding-inline: 1mm;
+  }
+  .ticketBox [data-paid="no"] .seal {
+    color: var(--gold);
+    border-color: currentColor;
+  }
+  .ticketBox .ticket tbody {
+    display: table-row-group;
+  }
+  .ticketBox .ticket .seal {
+    border-radius: 4px;
+  }
+  @media (max-width: 600px) {
+    .ticketBox > .bar,
+    .ticketBox .tools {
+      justify-content: center;
+    }
+    .ticketBox .tools {
+      gap: 6px;
+    }
+  }
+}

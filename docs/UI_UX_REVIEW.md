@@ -11,3 +11,7 @@ A real owner has not yet validated the workflows. Physical devices, keyboard-onl
 Additional Chrome checks at 390, 768 and 1440 pixels cover Users, role assignment, Recovery, Settings, cash reconciliation, product comparisons and order entry. Escape closes the menu and returns focus to its button. On-screen invoice width follows the selected roll. PDF page width and extracted text were checked separately.
 
 [Roles on mobile](screens/roles390.png) · [Recovery on mobile](screens/backup390.png) · [Team access](screens/team.png) · [Thermal example](screens/invoice58.png)
+
+## Thermal invoice refresh
+
+Both sizes use labelled order details, item and amount columns, a ruled balance and a prominent payment stamp. Screen previews use the brand palette. Printed values and status stay readable in monochrome. A 390-pixel Chrome check confirmed the page fits and print mode hides the controls. PDFKit verified single-page 58 mm and 80 mm examples for partial and full payment. Physical margins depend on the printer.
