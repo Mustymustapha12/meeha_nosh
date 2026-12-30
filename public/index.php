@@ -85,7 +85,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     try {
         check(
             hash_equals($csrf, field("csrf")),
-            "Refresh this page and try again.",
+            "This form is out of date. Refresh this page, sign in if prompted and try again.",
         );
         $action = required("action");
         if ($action === "Logout") {
@@ -125,7 +125,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         field("password"),
                         $candidate["secret"] ?? $admin["secret"],
                     ) && $candidate,
-                    "Check your email and password.",
+                    "Sign-in failed. Check the email and password for this site. If you still cannot sign in, ask the owner to check your access.",
                 );
             }
         } elseif (!canWrite($action)) {
@@ -231,7 +231,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error =
             $ex instanceof DomainException
                 ? $ex->getMessage()
-                : "Unable to save. Check your entries and try again.";
+                : "The server could not complete your request. Reload and check whether the record exists before retrying. If this continues, tell the owner which page you used and when.";
+        if ($auth && in_array($action ?? "", ["User", "Password", "Settings", "Backup", "Restore"], true)) {
+            $error .= " For security, re-enter any required passwords or passphrases before retrying.";
+        }
         if (!$auth) {
             $person = [];
         }

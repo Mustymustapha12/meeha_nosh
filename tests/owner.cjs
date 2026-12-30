@@ -86,6 +86,30 @@ const password = process.env.MEEHA_TEST_PASSWORD,
     "Quarter presets, drill-down, cash count, pagination and edits passed",
   );
   await go(owner, "Users&edit=1");
+  const sample = {
+    name: "Example cook",
+    email: "cook@example.invalid",
+    password: teamPass,
+    current: password,
+    "roles[]": ["Production", "Inventory"],
+  };
+  for (const [change, message] of [
+    [{ current: teamPass }, /Both password boxes/],
+    [{ current: "incorrect" }, /did not match owner@example.invalid/],
+    [{ password: "short" }, /staff password must/],
+    [{ "roles[]": [] }, /Select at least one role/],
+    [{ email: "owner@example.invalid" }, /owner’s email/],
+    [{ name: "A".repeat(121) }, /120 characters/],
+  ]) {
+    await post(owner, "User", { ...sample, ...change }, false);
+    assert.match(await owner.locator("[role=alert]").innerText(), message);
+    for (const field of ["password", "current"])
+      assert.equal(await owner.inputValue("[name=" + field + "]"), "");
+    assert.equal(
+      await owner.inputValue("[name=email]"),
+      change.email || sample.email,
+    );
+  }
   await post(owner, "User", {
     name: "Example cook",
     email: "cook@example.invalid",
@@ -94,6 +118,16 @@ const password = process.env.MEEHA_TEST_PASSWORD,
     current: password,
   });
   await shot(owner, "team");
+  await go(owner, "Users&edit=1");
+  await post(owner, "User", sample, false);
+  assert.match(
+    await owner.locator("[role=alert]").innerText(),
+    /already uses this email/,
+  );
+  console.log(
+    "Staff password confusion, wrong password, length, roles, duplicate emails and retry passed",
+  );
+  await go(owner, "Users");
   await login(staff, "cook@example.invalid", teamPass);
   assert.equal(await staff.locator("h1").textContent(), "Production");
   for (let target of [

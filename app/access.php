@@ -208,19 +208,38 @@ function deny()
     http_response_code(403);
     exit('Access denied. <a href="./">Return to your workspace</a>');
 }
+function confirmAccountPassword()
+{
+    global $person;
+    $current = field("current");
+    $account = $person["email"];
+    check(
+        $current !== "",
+        "Enter the current sign-in password for $account to authorize this change.",
+    );
+    if (!password_verify($current, $person["secret"])) {
+        $hint =
+            field("action") === "User" && $current === field("password")
+                ? "Both password boxes contain the same entry. The staff password goes in the first box. "
+                : "";
+        throw new DomainException(
+            $hint .
+                "The current password did not match $account. Enter the password you use to sign in to Meeha’s Nosh. Check Caps Lock and any saved password your browser filled in.",
+        );
+    }
+}
 function staffChange($action)
 {
     global $person, $admin;
-    check(
-        password_verify(required("current"), $person["secret"]),
-        "Check your current password.",
-    );
+    confirmAccountPassword();
     $password = field("password");
     $id = (int) field("id");
     if ($password !== "" || !$id || $action === "Password") {
         check(
             strlen($password) >= 12 && strlen($password) <= 72,
-            "Use a password of 12 to 72 bytes.",
+            $action === "User"
+                ? "The staff password must be 12 to 72 bytes. Use at least 12 ordinary letters, numbers or symbols. Spaces at the ends do not count."
+                : "Choose a new password of 12 to 72 bytes. Accented characters and emoji may use several bytes.",
         );
     }
     if ($action === "Password") {
@@ -238,7 +257,7 @@ function staffChange($action)
         is_array($selected) &&
             $selected &&
             !array_diff($selected, array_keys(ROLES)),
-        "Choose at least one role.",
+        "Select at least one role under Assign one or more roles to give this user access.",
     );
     check(
         !$id || ($old && $id != $person["id"]),
@@ -255,10 +274,20 @@ function staffChange($action)
     );
     $email = required("email");
     check(
-        filter_var($email, FILTER_VALIDATE_EMAIL) &&
-            !one("SELECT id FROM admin WHERE email=?", $email) &&
-            !one("SELECT id FROM staff WHERE email=? AND id<>?", $email, $id),
-        "Use a unique valid email address.",
+        strlen($email) <= 190 && filter_var($email, FILTER_VALIDATE_EMAIL),
+        "Enter a valid staff email address, such as name@example.com, up to 190 characters.",
+    );
+    check(
+        !one("SELECT id FROM admin WHERE email=?", $email),
+        "This is the owner’s email. Enter a separate email for the staff member.",
+    );
+    check(
+        !one("SELECT id FROM staff WHERE email=? AND id<>?", $email, $id),
+        "A staff account already uses this email. Edit that account in Users, including if it is disabled, or enter another email.",
+    );
+    check(
+        mb_strlen(required("name")) <= 120,
+        "Shorten the full name to 120 characters or fewer.",
     );
     $data = [
         "name" => required("name"),
@@ -314,8 +343,8 @@ function userScreen()
         input(
             "password",
             $r
-                ? "New password · leave blank to keep"
-                : "Initial password · at least 12 characters",
+                ? "Staff password · leave blank to keep existing password"
+                : "New staff password · at least 12 characters",
             "password",
             "",
             (bool) $r,
@@ -333,7 +362,9 @@ function userScreen()
             }
             $checked = in_array(
                 $name,
-                $_POST["roles"] ?? json_decode($r["grants_json"] ?? "[]", true),
+                field("action") === "User"
+                    ? $_POST["roles"] ?? []
+                    : json_decode($r["grants_json"] ?? "[]", true),
             );
             echo '<label><input type=checkbox name="roles[]" value="' .
                 $name .
@@ -346,7 +377,10 @@ function userScreen()
                 "</small></span></label>";
         }
         echo "</fieldset>";
-        input("current", "Confirm your password", "password");
+        echo '<div class="wide"><strong>Authorize this change</strong><p>Signed in as ' .
+            h($person["email"]) .
+            ". Enter your own Meeha’s Nosh sign-in password below. The staff member will use the password above.</p></div>";
+        input("current", "Your current sign-in password", "password");
         save($id ? "Save user" : "Create user");
         echo "</section>";
         return;
@@ -380,6 +414,9 @@ function userScreen()
     }
     echo "</section>";
 }
-function validSession($identity,$session,$now){
-return $identity&&($session['until']??0)>$now&&hash_equals(fingerprint($identity),$session['hash']??'');
+function validSession($identity, $session, $now)
+{
+    return $identity &&
+        ($session["until"] ?? 0) > $now &&
+        hash_equals(fingerprint($identity), $session["hash"] ?? "");
 }

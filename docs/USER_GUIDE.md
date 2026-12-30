@@ -48,3 +48,7 @@ The stamp follows the live balance. A fully paid sale shows PAID. Partial paymen
 Open a pending order to see its summary. On a fulfilled order, choose **Order summary** or **Invoice**. Open a payment to print its receipt. Choose **58 mm** or **80 mm** before printing or saving the PDF. Match the printer roll, use actual size and turn off browser headers and footers.
 
 The receipt amount is for that payment alone. **Due now** reflects the current balance when you open the receipt. Reversed payments and refunds have separate stamps. Check the reference and stamp before handing over a copy.
+
+## Creating a staff account
+
+In Users, choose Create user. Use a separate email for each team member. Enter the new staff password in the first box and select the roles they need. Under Authorize this change, check the displayed email and type the password you use to sign in to this site. A password manager may have filled the other account’s password. If an error appears, fix the highlighted issue and re-enter both passwords. When editing a user, leave the staff password blank to keep it unchanged.

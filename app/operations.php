@@ -58,7 +58,7 @@ function move($doc, $id, $qty, $reason, $value = null)
     if ($qty < 0) {
         $value = -ratio($r["worth"], -$qty, $r["qty"]);
     }
-    check($value !== null);
+    check($value !== null, "Enter the cost of the incoming stock.");
     query(
         "UPDATE items SET qty=qty+?,worth=worth+? WHERE id=?",
         $qty,
@@ -132,9 +132,14 @@ function pay($id, $n, $reverse = null)
     global $settings;
     $r = doc($id);
     check(
-        day() >= $r["day"] && $r["status"] !== "Cancelled" && $n != 0,
-        "Check the date, amount and document status.",
+        day() >= $r["day"],
+        "Choose a payment date on or after " . $r["day"] . ".",
     );
+    check(
+        $r["status"] !== "Cancelled",
+        "This record is cancelled. Choose an active record for this payment.",
+    );
+    check($n != 0, "Enter a payment amount greater than zero.");
     $method = $reverse["method"] ?? field("method");
     check(
         $reverse || in_array($method, optionsFor("methods")),
@@ -192,7 +197,7 @@ function statusChange($id, $status)
             day() >=
                 (one("SELECT MAX(day) n FROM history WHERE doc=?", $id)["n"] ??
                     ""),
-        "Check status date.",
+        "Choose a date on or after both the order date and the most recent status change.",
     );
     if ($status === "Cancelled") {
         check(!paid($id), "Refund all payments before cancelling.");
@@ -232,7 +237,7 @@ function operate($action)
         if (field("email")) {
             check(
                 filter_var(field("email"), FILTER_VALIDATE_EMAIL),
-                "Check the contact email.",
+                "Enter a complete contact email such as name@example.com or leave it blank.",
             );
         }
         $data = [
@@ -268,7 +273,10 @@ function operate($action)
             : ($action === "Product"
                 ? "pcs"
                 : required("unit"));
-        check(in_array($unit, ["kg", "g", "L", "ml", "pcs", "packs"]));
+        check(
+            in_array($unit, ["kg", "g", "L", "ml", "pcs", "packs"]),
+            "Choose kg, g, L, ml, pcs or packs as the stock unit.",
+        );
         $data = [
             "name" => required("name"),
             "category" => field("category"),
@@ -342,7 +350,10 @@ function operate($action)
     }
     if ($action === "Payment") {
         $r = doc($id);
-        check(in_array($r["kind"], ["Order", "Purchase"]));
+        check(
+            in_array($r["kind"], ["Order", "Purchase"]),
+            "Choose an order or purchase to record a payment.",
+        );
         pay(
             $id,
             amount() *
@@ -373,9 +384,15 @@ function operate($action)
         require_once "accounting.php";
         $a = validDay(required("from"));
         $b = validDay(required("to"));
-        check($a <= $b && $b <= today());
+        check(
+            $a <= $b && $b <= today(),
+            "Choose a closing period with the start on or before the end and no dates after today.",
+        );
         $channel = field("method", "Cash");
-        check(in_array($channel, optionsFor("methods")));
+        check(
+            in_array($channel, optionsFor("methods")),
+            "Choose a payment method listed in Settings.",
+        );
         $s = summary($a, $b, $channel);
         $s["Channel"] = $channel;
         $s["Actual cash"] = amount();
@@ -423,8 +440,14 @@ function operate($action)
     $waste = quantity("waste");
     $label = field("label");
     $discount = amount("discount");
-    check(!$discount || $kind === "Order");
-    check(!$extra || in_array($kind, ["Order", "Recipe", "Production"]));
+    check(
+        !$discount || $kind === "Order",
+        "Only sales and orders accept discounts. Clear the discount and try again.",
+    );
+    check(
+        !$extra || in_array($kind, ["Order", "Recipe", "Production"]),
+        "Remove the extra charge. This record does not support it.",
+    );
     if ($kind === "Order") {
         check(
             in_array(field("tier"), ["Retail", "Wholesale"]) &&
@@ -433,7 +456,10 @@ function operate($action)
         $label = field("tier") . " · " . field("service");
     }
     if ($kind === "Expense") {
-        check(in_array($label, optionsFor("categories")));
+        check(
+            in_array($label, optionsFor("categories")),
+            "Choose an expense category listed in Settings.",
+        );
     }
     if ($kind !== "Plan") {
         check(
@@ -503,7 +529,10 @@ function operate($action)
         return ["Inventory", $ref];
     }
     if ($kind === "Plan") {
-        check($expected > 0);
+        check(
+            $expected > 0,
+            "Enter the number of units you plan to produce. It must be greater than zero.",
+        );
         return ["Production", $ref];
     }
     if (in_array($kind, ["Recipe", "Production"])) {

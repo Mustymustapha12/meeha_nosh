@@ -26,3 +26,7 @@ Use the installation guide, verify the real printer's available width, and test 
 ## Thermal documents and local testing
 
 Shared invoice styling across receipts and summaries. Added browser checks for both paper widths, document switching and sales recalculation. Added a schema generator and a local ZIP with dependencies. Use a fresh database for local review.
+
+## Staff account validation
+
+Separated the staff credential from the signed-in operator’s authorization, added password-manager hints and clarified account, payment, upload and configuration errors. Authentication remains mandatory. Failed submissions retain ordinary form values and clear password fields.

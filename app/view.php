@@ -13,6 +13,17 @@ function formStart($action)
 function input($name, $label, $type = "text", $default = "", $optional = false)
 {
     $value = $type === "password" ? "" : field($name, $default);
+    global $page;
+    $autocomplete = "";
+    if ($type === "password") {
+        $hint =
+            $name === "current" || ($name === "password" && $page === "Login")
+                ? "current-password"
+                : ($name === "password"
+                    ? "new-password"
+                    : "off");
+        $autocomplete = ' autocomplete="' . $hint . '"';
+    }
     echo "<label>" .
         h($label) .
         ($optional ? " <small>Optional</small>" : "") .
@@ -24,6 +35,7 @@ function input($name, $label, $type = "text", $default = "", $optional = false)
         h($value) .
         '" ' .
         ($optional ? "" : "required") .
+        $autocomplete .
         " " .
         ($type === "number" ? 'min="0" step="0.01" inputmode="decimal"' : "") .
         "></label>";

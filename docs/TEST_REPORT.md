@@ -46,3 +46,7 @@ The full local run on schema 005 passed. The browser moved a newly generated tes
 The baseline sale saved. Clearing the product selection and dispatching input reproduced an undefined option error during recalculation. The original transient message was unavailable for comparison. The regression test resets customer and stock selections, changes delivery and discount, adds and removes items and checks overpayment validation. It captures browser errors and verifies single-page PDF dimensions on fictional records. Ledger assertions cover cancellations, reversals, refunds and mismatched payment references. Physical roll alignment requires a printer test.
 
 Local Chrome passed both widths for incoming receipts, outgoing receipts and pending summaries. The sales selection, discount, delivery, row editing and overpayment checks passed with no captured JavaScript errors.
+
+## Staff creation regression
+
+Local Chrome passed repeated staff password, incorrect operator password, short password, missing role, owner and duplicate staff emails, long name, correction and retry. The new multi-role staff account signed in and lost access after deactivation. The full disposable suite passed including 195 exports, ledger, recovery, session and role checks.

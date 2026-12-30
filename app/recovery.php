@@ -99,10 +99,8 @@ function privateWrite($path, $bytes)
 function recoverBusiness($action)
 {
     global $person;
-    check(
-        owner() && password_verify(required("current"), $person["secret"]),
-        "Check the owner password.",
-    );
+    check(owner(), "Only the owner can back up or restore business records.");
+    confirmAccountPassword();
     $pass = required("passphrase");
     check(
         strlen($pass) >= 20,
