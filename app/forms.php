@@ -246,16 +246,37 @@ function renderForm($a)
             break;
         case "Customer":
         case "Supplier":
-            input("name", "Name");
-            input("phone", "Phone with country code", "tel", "", true);
-            input("email", "Email", "email", "", true);
-            input("address", "Address", "text", "", true);
+            $contact = $edit
+                ? one("SELECT * FROM parties WHERE id=? AND kind=?", $edit, $a)
+                : [];
+            echo '<input type=hidden name=id value="' . $edit . '">';
+            input("name", "Name", "text", $contact["name"] ?? "");
+            input(
+                "phone",
+                "Phone with country code",
+                "tel",
+                $contact["phone"] ?? "",
+                true,
+            );
+            input("email", "Email", "email", $contact["email"] ?? "", true);
+            input(
+                "address",
+                "Address",
+                "text",
+                $contact["address"] ?? "",
+                true,
+            );
             if ($a === "Customer") {
-                choose("tier", "Pricing", ["Retail", "Wholesale"]);
+                choose(
+                    "tier",
+                    "Pricing",
+                    ["Retail", "Wholesale"],
+                    $contact["tier"] ?? "Retail",
+                );
             } else {
-                input("tier", "Supplies", "text", "", true);
+                input("tier", "Supplies", "text", $contact["tier"] ?? "", true);
             }
-            notes();
+            input("notes", "Notes", "text", $contact["notes"] ?? "", true);
             break;
         case "Order":
         case "Sale":
@@ -315,7 +336,9 @@ function renderForm($a)
                     ? decimal($recipe["expected"], 3)
                     : 10,
             );
-            if ($a==="Production"&&$recipe)echo '<button class=wide type=button id=scaleRecipe>Scale recipe to expected pieces</button>';
+            if ($a === "Production" && $recipe) {
+                echo "<button class=wide type=button id=scaleRecipe>Scale recipe to expected pieces</button>";
+            }
             if ($a !== "Plan") {
                 entryRows(
                     $a,

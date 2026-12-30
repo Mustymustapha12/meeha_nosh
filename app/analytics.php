@@ -74,9 +74,9 @@ function extraReport($type, $a, $b)
 function lineSales($type, $a, $b)
 {
     $events = rows(
-        "SELECT d.id,d.label channel,COALESCE(p.name,'Walk-in') customer,e.item,e.label product,e.category,e.qty,e.amount,e.cost,x.posted,x.net
- FROM (SELECT h.doc,1 posted,d.total-d.tax net FROM history h JOIN docs d ON d.id=h.doc WHERE h.invoice IS NOT NULL AND h.day BETWEEN ? AND ?
- UNION ALL SELECT doc,0,-SUM(amount-tax) FROM credits WHERE day BETWEEN ? AND ? GROUP BY doc) x
+        "SELECT d.id,d.ref,x.event_day,d.label channel,COALESCE(p.name,'Walk-in') customer,e.item,e.label product,e.category,e.qty,e.amount,e.cost,x.posted,x.net
+ FROM (SELECT h.doc,h.day event_day,1 posted,d.total-d.tax net FROM history h JOIN docs d ON d.id=h.doc WHERE h.invoice IS NOT NULL AND h.day BETWEEN ? AND ?
+ UNION ALL SELECT doc,day,0,-SUM(amount-tax) FROM credits WHERE day BETWEEN ? AND ? GROUP BY doc,day) x
  JOIN docs d ON x.doc=d.id JOIN entries e ON d.id=e.doc LEFT JOIN parties p ON p.id=d.party ORDER BY d.id,x.posted,e.id",
         $a,
         $b,
@@ -86,7 +86,9 @@ function lineSales($type, $a, $b)
     $groups = [];
     $out = [];
     foreach ($events as $line) {
-        $groups[$line["id"] . "-" . $line["posted"]][] = $line;
+        $groups[
+            $line["id"] . "-" . $line["posted"] . "-" . $line["event_day"]
+        ][] = $line;
     }
     $column = match ($type) {
         "Sales by product" => "product",
@@ -101,6 +103,27 @@ function lineSales($type, $a, $b)
         foreach ($lines as $line) {
             $running += $line[$basis];
             $next = ratio(abs($line["net"]), $running, $total);
+            if ($type === "Sales detail") {
+                $share = ($line["net"] < 0 ? -1 : 1) * ($next - $allocated);
+                $allocated = $next;
+                $cost = $line["posted"] ? $line["cost"] : 0;
+                $out[] = [
+                    "_doc" => $line["id"],
+                    "Date" => $line["event_day"],
+                    "Reference" => $line["ref"],
+                    "Product" => $line["product"],
+                    "Category" => $line["category"] ?: "Uncategorised",
+                    "Account" => $line["customer"],
+                    "Channel" => $line["channel"],
+                    "Pieces" => $line["posted"]
+                        ? intdiv($line["qty"], 1000)
+                        : 0,
+                    "Revenue" => decimal($share),
+                    "Cost" => decimal($cost),
+                    "Gross" => decimal($share - $cost),
+                ];
+                continue;
+            }
             $segment = $line[$column] ?: "Uncategorised";
             $out[$segment] ??= [
                 "Segment" => $segment,
@@ -118,6 +141,9 @@ function lineSales($type, $a, $b)
                 $out[$segment]["Cost"] += $line["cost"];
             }
         }
+    }
+    if ($type === "Sales detail") {
+        return $out;
     }
     foreach ($out as &$row) {
         $row["Gross"] = $row["Revenue"] - $row["Cost"];

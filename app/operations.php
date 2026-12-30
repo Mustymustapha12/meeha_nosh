@@ -229,7 +229,13 @@ function operate($action)
     $id = (int) field("id");
     $notes = field("notes");
     if (in_array($action, ["Customer", "Supplier"])) {
-        add("parties", [
+        if (field("email")) {
+            check(
+                filter_var(field("email"), FILTER_VALIDATE_EMAIL),
+                "Check the contact email.",
+            );
+        }
+        $data = [
             "kind" => $action,
             "name" => required("name"),
             "phone" => field("phone"),
@@ -237,11 +243,31 @@ function operate($action)
             "email" => field("email"),
             "tier" => field("tier"),
             "notes" => $notes,
-        ]);
-        return [$action . "s", field("name")];
+        ];
+        if ($id) {
+            check(
+                one(
+                    "SELECT id FROM parties WHERE id=? AND kind=?",
+                    $id,
+                    $action,
+                ),
+                "Choose a valid contact.",
+            );
+            query(
+                "UPDATE parties SET kind=?,name=?,phone=?,address=?,email=?,tier=?,notes=? WHERE id=?",
+                ...array_merge(array_values($data), [$id]),
+            );
+        } else {
+            $id = add("parties", $data + ["joined" => today()]);
+        }
+        return [$action . "s", $id];
     }
     if (in_array($action, ["Ingredient", "Product"])) {
-        $unit = $action === "Product" ? "pcs" : required("unit");
+        $unit = $id
+            ? item($id, $action)["unit"]
+            : ($action === "Product"
+                ? "pcs"
+                : required("unit"));
         check(in_array($unit, ["kg", "g", "L", "ml", "pcs", "packs"]));
         $data = [
             "name" => required("name"),

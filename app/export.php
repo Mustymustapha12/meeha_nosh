@@ -7,7 +7,14 @@ if (!in_array($ext, ["pdf", "xlsx", "csv"])) {
 $title = $settings["name"] . " · " . $type;
 $meta =
     ($document ? "" : "$a to $b ") .
-    ($type === "Comparison" ? "compared with $before to $until " : "") .
+    (in_array($type, [
+        "Comparison",
+        "Sales growth",
+        "Product comparison",
+        "Profit vs wastage",
+    ])
+        ? "compared with $before to $until "
+        : "") .
     ($_GET["search"] ?? "") .
     " · Generated " .
     date("Y-m-d H:i");
@@ -15,6 +22,22 @@ foreach ($_GET["match"] ?? [] as $k => $v) {
     if ($v !== "") {
         $meta .= " · " . $k . " = " . $v;
     }
+}
+if (!empty($_GET["itemFilter"])) {
+    $meta .=
+        " · Contains " .
+        (one("SELECT name FROM items WHERE id=?", (int) $_GET["itemFilter"])[
+            "name"
+        ] ??
+            "");
+}
+if (!empty($_GET["party"])) {
+    $meta .=
+        " · " .
+        (one("SELECT name FROM parties WHERE id=?", (int) $_GET["party"])[
+            "name"
+        ] ??
+            "");
 }
 $head = visible($data[0] ?? ["Records" => ""]);
 $matrix = [array_keys($head)];
@@ -25,7 +48,12 @@ foreach ($data as $r) {
 }
 if ($sums) {
     $last = array_replace(array_fill_keys(array_keys($head), ""), $sums);
-    $last[array_key_first($last)] = "Total";
+    foreach ($last as $column => $value) {
+        if (!isset($sums[$column])) {
+            $last[$column] = "Total";
+            break;
+        }
+    }
     $matrix[] = array_values($last);
 }
 header(
@@ -89,7 +117,9 @@ $logo = base64_encode(
             : "../private/files/" . $settings["logo"],
     ),
 );
-if($ticket)thermalPdf($ticket,$width,$logo);
+if ($ticket) {
+    thermalPdf($ticket, $width, $logo);
+}
 $html =
     '<meta charset="utf-8"><style>@page{margin:34pt 28pt 45pt}body{font:9pt DejaVu Sans;color:#371623}table{width:100%;table-layout:fixed;border-collapse:collapse;margin-bottom:20px}th,td{font-size:8pt;padding:5px;overflow-wrap:anywhere;word-wrap:break-word;text-align:left;border-bottom:1px solid #ddd}th{background:#733447;color:white}img{height:60px;float:right}</style><img src="data:image/png;base64,' .
     $logo .
@@ -102,7 +132,10 @@ $html =
     " · " .
     count($data) .
     " records</p>";
-foreach (array_chunk(array_keys($matrix[0]), 8) as $chunk) {
+foreach (array_chunk(array_keys($matrix[0]), 8) as $index => $chunk) {
+    if ($index) {
+        array_unshift($chunk, 0);
+    }
     $html .= "<table>";
     foreach ($matrix as $i => $r) {
         $tag = $i ? "td" : "th";

@@ -1,6 +1,7 @@
 <?php
 require_once "accounting.php";
 require_once "analytics.php";
+require_once "insights.php";
 $nav = [
     "Dashboard" => "grid-fill",
     "Orders" => "bag",
@@ -20,10 +21,12 @@ $nav = [
     "Settings" => "gear",
     "Activity" => "clock-history",
 ];
-$nav+=['Users'=>'person-gear','Recovery'=>'database-lock'];
-if(!owner())$nav['Profile']='person-circle';
-$nav=array_filter($nav,fn($p)=>canRead($p),ARRAY_FILTER_USE_KEY);
-$actions=ACTIONS;
+$nav += ["Users" => "person-gear", "Recovery" => "database-lock"];
+if (!owner()) {
+    $nav["Profile"] = "person-circle";
+}
+$nav = array_filter($nav, fn($p) => canRead($p), ARRAY_FILTER_USE_KEY);
+$actions = ACTIONS;
 if (!isset($nav[$page])) {
     deny();
 }
@@ -31,9 +34,12 @@ $form = $_GET["new"] ?? ($page === "Settings" ? "Settings" : "");
 if (!isset($actions[$form]) || $actions[$form] !== $page) {
     $form = "";
 }
-if($form&&!canWrite($form))deny();
-$special=in_array($page,['Users','Recovery','Profile']);
+if ($form && !canWrite($form)) {
+    deny();
+}
+$special = in_array($page, ["Users", "Recovery", "Profile"]);
 $reportGroups = [
+    "Detailed reports" => INSIGHTS,
     "Business" => [
         "Overview",
         "Comparison",
@@ -86,10 +92,15 @@ $reportGroups = [
         "Expense categories",
     ],
 ];
-if(!canRead("Activity"))$reportGroups["People"]=array_diff($reportGroups["People"],["Activity"]);
+if (!canRead("Activity")) {
+    $reportGroups["People"] = array_diff($reportGroups["People"], ["Activity"]);
+}
 $type = $page === "Reports" ? $_GET["report"] ?? "Overview" : $page;
 if (!in_array($type, array_merge(...array_values($reportGroups)))) {
-    if(!$special&&$page!=="Settings"&&$page!=="Dashboard")deny();$type = "Overview";
+    if (!$special && $page !== "Settings" && $page !== "Dashboard") {
+        deny();
+    }
+    $type = "Overview";
 }
 function dateParam($key, $default)
 {
@@ -110,12 +121,44 @@ $b = dateParam("to", today());
 if ($a > $b) {
     [$a, $b] = [$b, $a];
 }
+$periods = [];
+$quarter = sprintf(
+    "%s-%02d-01",
+    date("Y"),
+    intdiv((int) date("n") - 1, 3) * 3 + 1,
+);
+foreach (
+    [
+        "Today" => [today(), "-1 day"],
+        "This week" => [
+            date("Y-m-d", strtotime("monday this week")),
+            "-1 week",
+        ],
+        "This month" => [date("Y-m-01"), "-1 month"],
+        "This quarter" => [$quarter, "-3 months"],
+        "This year" => [date("Y-01-01"), "-1 year"],
+    ]
+    as $key => [$start, $shift]
+) {
+    $periods[$key] = [
+        "from" => $start,
+        "to" => today(),
+        "since" => date("Y-m-d", strtotime("$start $shift")),
+        "until" => date("Y-m-d", strtotime("$start -1 day")),
+    ];
+}
 $days = (new DateTime($a))->diff(new DateTime($b))->days + 1;
 $before = dateParam("since", date("Y-m-d", strtotime("$a -$days days")));
 $until = dateParam("until", date("Y-m-d", strtotime("$a -1 day")));
+if ($before > $until) {
+    [$before, $until] = [$until, $before];
+}
 function reportRows($type, $a, $b)
 {
     global $before, $until, $settings, $reportGroups;
+    if (in_array($type, INSIGHTS) || $type === "Customer performance") {
+        return insights($type, $a, $b);
+    }
     if (in_array($type, $reportGroups["Analysis"])) {
         return extraReport($type, $a, $b);
     }
@@ -130,6 +173,12 @@ function reportRows($type, $a, $b)
                 $row += [
                     "Comparison period" => formatMetric($k, $prior[$k]),
                     "Change" => formatMetric($k, $n - $prior[$k]),
+                    "Growth" => $prior[$k]
+                        ? round(
+                                (100 * ($n - $prior[$k])) / abs($prior[$k]),
+                                1,
+                            ) . "%"
+                        : "—",
                 ];
             }
             $data[] = $row;
@@ -149,7 +198,7 @@ function reportRows($type, $a, $b)
     $stock =
         "SELECT id _item,name Item,category Category,variant Variant,qty/1000 Quantity,unit Unit,minimum/1000 Minimum,worth/100 AS Worth,IF(qty=0,'Out of stock',IF(qty<=minimum,'Low','In stock')) AS Availability FROM items";
     if (str_starts_with($type, "Sales by")) {
-        return lineSales($type,$a,$b);
+        return lineSales($type, $a, $b);
     }
     switch ($type) {
         case "Customers":
@@ -292,6 +341,32 @@ function reportRows($type, $a, $b)
 }
 function filtered($rows)
 {
+    global $type;
+    if (
+        isset($_GET["itemFilter"]) &&
+        $_GET["itemFilter"] !== "" &&
+        in_array($type, [
+            "Sales",
+            "Orders",
+            "Outstanding",
+            "Purchases",
+            "Payments",
+            "Upcoming",
+        ])
+    ) {
+        $ids = array_flip(
+            array_column(
+                rows(
+                    "SELECT DISTINCT doc FROM entries WHERE item=?",
+                    (int) $_GET["itemFilter"],
+                ),
+                "doc",
+            ),
+        );
+        $rows = array_values(
+            array_filter($rows, fn($r) => isset($ids[$r["_doc"]])),
+        );
+    }
     $q = trim($_GET["search"] ?? "");
     if ($q !== "") {
         $rows = array_values(
@@ -418,8 +493,17 @@ function documentRows($id, $receipt)
     return $data;
 }
 $document = (int) ($_GET["doc"] ?? 0);
-if($special&&($document||isset($_GET["export"])))deny();
-if($document&&!canDocument(one("SELECT kind FROM docs WHERE id=?",$document)["kind"]??""))deny();
+if ($special && ($document || isset($_GET["export"]))) {
+    deny();
+}
+if (
+    $document &&
+    !canDocument(
+        one("SELECT kind FROM docs WHERE id=?", $document)["kind"] ?? "",
+    )
+) {
+    deny();
+}
 $raw = $document || $form || $special ? [] : reportRows($type, $a, $b);
 $data = $document
     ? documentRows($document, (int) ($_GET["receipt"] ?? 0))
@@ -427,8 +511,8 @@ $data = $document
         ? []
         : filtered($raw));
 require_once "thermal.php";
-$ticket=$document&&empty($_GET['receipt'])?ticket($document):[];
-$width=($_GET['width']??'80')==='58'?58:80;
+$ticket = $document && empty($_GET["receipt"]) ? ticket($document) : [];
+$width = ($_GET["width"] ?? "80") === "58" ? 58 : 80;
 $sums = [];
 if (
     !$document &&
@@ -440,8 +524,8 @@ if (
         "Comparison",
         "Closings",
         "Products",
+        "Profit vs wastage",
         "Orders",
-        "Sales",
         "Status history",
         "Upcoming",
     ])
@@ -450,6 +534,15 @@ if (
         [
             "Amount",
             "Worth",
+            "Discount",
+            "Purchases",
+            "Produced",
+            "Sold",
+            "Orders",
+            "Credits",
+            "Cash in",
+            "Cash out",
+            "Closing cash",
             "Cost",
             "Subtotal",
             "Gross",

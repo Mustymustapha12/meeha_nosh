@@ -1,7 +1,17 @@
 const $ = (s) => document.querySelector(s);
+function setMenu(open) {
+  document.body.classList.toggle("open", open);
+  $("#menu")?.setAttribute("aria-expanded", String(open));
+  if (open) $("#sidebar a")?.focus();
+  else $("#menu")?.focus();
+}
 $("#menu")?.addEventListener("click", () =>
-  document.body.classList.toggle("open"),
+  setMenu(!document.body.classList.contains("open")),
 );
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("open"))
+    setMenu(false);
+});
 $("#print")?.addEventListener("click", () => window.print());
 const trend = $("#trend");
 if (trend) {
@@ -109,7 +119,13 @@ if (lines) {
 for (const form of document.querySelectorAll("form[method=post]"))
   form.addEventListener("submit", (e) => {
     const action = form.elements.namedItem("action").value;
-    if(action==="Restore" && !confirm("Replace business records and sign out everyone?")){e.preventDefault();return;}
+    if (
+      action === "Restore" &&
+      !confirm("Replace business records and sign out everyone?")
+    ) {
+      e.preventDefault();
+      return;
+    }
     if (
       [
         "Credit",
@@ -222,3 +238,13 @@ for (const button of document.querySelectorAll("[data-start]"))
     $("[name=from]").value = button.dataset.start;
     $("[name=to]").value = $("[data-start]").dataset.start;
   });
+const reports = document.querySelector("select[name=report]");
+reports?.addEventListener("change", () => {
+  const q = new URLSearchParams({ p: "Reports", report: reports.value });
+  for (const name of ["from", "to", "since", "until"])
+    if (reports.form.elements.namedItem(name)?.value)
+      q.set(name, reports.form.elements.namedItem(name).value);
+  location.search = q.toString();
+});
+if (new URLSearchParams(location.search).has("print"))
+  addEventListener("load", () => window.print());

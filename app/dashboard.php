@@ -26,19 +26,19 @@ if (!totalOf("SELECT COUNT(*) FROM items")) {
 <div class=metrics>
 <?php foreach (
     [
-        "Revenue" => ["Sales", "shop", "Sales"],
-        "Payments" => ["Payments", "wallet2", "Payments"],
+        "Revenue" => ["Sales", "shop", "Sales detail"],
+        "Payments" => ["Payments", "wallet2", "Payments&match[Type]=Order"],
         "Expenses" => ["Expenses", "receipt", "Expenses"],
         "Net profit" => ["Estimated profit", "graph-up-arrow", "Overview"],
         "Orders #" => ["Orders", "bag", "Orders"],
         "Produced #" => ["Produced", "fire", "Production"],
-        "Stock value" => ["Inventory value", "layers", "Inventory"],
+        "Stock value" => ["Inventory value", "layers", "Stock at close"],
         "Outstanding" => ["Outstanding", "hourglass-split", "Outstanding"],
     ]
     as $k => [$title, $icon, $report]
 ) {
     echo '<a class="panel metric" href="?p=Reports&amp;report=' .
-        $report .
+        h($report) .
         "&amp;from=" .
         ($k === "Outstanding" ? "2000-01-01" : $a) .
         "&amp;to=" .
@@ -93,6 +93,7 @@ $series = trendData($start, $b);
 ) {
     echo '<a class=watch href="?p=Reports&amp;report=' .
         urlencode($t) .
+        ($t === "Orders" ? "&amp;match[Status]=Pending" : "") .
         "&amp;from=" .
         (in_array($t, ["Production", "Sales"]) ? $a : "2000-01-01") .
         "&amp;to=" .

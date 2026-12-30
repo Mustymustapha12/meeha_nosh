@@ -30,9 +30,12 @@ jobs:
           sed 's/host=localhost/host=127.0.0.1/; s/DB_USER=meeha/DB_USER=root/' .env.example > .env
           for migration in migrations/*.sql; do mysql -h 127.0.0.1 -uroot meeha < "$migration"; done
           php tests/ledger.php
+          php tests/permissions.php
       - name: Exercise the owner workflow with fictional records
         run: |
           sed -i "s/SETUP_KEY=.*/SETUP_KEY=\"$(openssl rand -hex 24)\"/" .env
           php -S 127.0.0.1:8765 -t public > /tmp/meeha.log 2>&1 &
-          MEEHA_DEMO=disposable MEEHA_TEST_PASSWORD="$(openssl rand -hex 20)" node tests/browser.cjs seed
+          export MEEHA_DEMO=disposable MEEHA_TEST_PASSWORD="$(openssl rand -hex 20)"
+          node tests/browser.cjs seed
+          node tests/owner.cjs
           ! grep -E 'Fatal error|PHP Warning' /tmp/meeha.log
